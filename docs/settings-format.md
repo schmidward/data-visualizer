@@ -8,7 +8,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
   "slug": "mo-largest-cities",
   "type": "bar",
   "text": {
-    "kicker": "Sample graphic",
+    "topline": "Sample graphic",
     "headline": "Kansas City has nearly 70% more residents than St. Louis",
     "description": "Population of Missouri's 10 largest cities in the 2020 census.",
     "chartLabel": "Residents",

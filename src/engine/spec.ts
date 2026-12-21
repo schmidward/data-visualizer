@@ -42,14 +42,17 @@ export function withData(spec: GraphicSpec, columns: string[], rows: Row[]): Gra
 /**
  * Bring a spec saved by an older engine up to the current format.
  * 0.1: highlight was a list of labels, all drawn in the first color.
- * 0.2: no per-bar value hiding (hideValues); the description was called "chatter".
+ * 0.2: no per-bar value hiding (hideValues); the description was called "chatter"
+ *      and the topline was called "kicker".
  */
 export function upgradeSpec(spec: GraphicSpec): GraphicSpec {
   const raw = (spec.bar?.highlight ?? []) as unknown[];
   const highlight: Highlight[] = raw.map((h) => (typeof h === "string" ? { label: h, color: 0 } : (h as Highlight)));
-  const text = { ...spec.text } as GraphicSpec["text"] & { chatter?: string };
+  const text = { ...spec.text } as GraphicSpec["text"] & { chatter?: string; kicker?: string };
   if (text.chatter && !text.description) text.description = text.chatter;
+  if (text.kicker && !text.topline) text.topline = text.kicker;
   delete text.chatter;
+  delete text.kicker;
   return { ...spec, text, bar: { ...spec.bar, highlight, hideValues: spec.bar?.hideValues ?? [] } };
 }
 

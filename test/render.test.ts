@@ -130,7 +130,7 @@ describe("per-bar values", () => {
 
 describe("description", () => {
   it("renames 0.2 chatter to description", () => {
-    const spec = { ...sample(), text: { chatter: "Old intro" } as never };
-    expect(upgradeSpec(spec).text).toEqual({ description: "Old intro" });
+    const spec = { ...sample(), text: { chatter: "Old intro", kicker: "Old label" } as never };
+    expect(upgradeSpec(spec).text).toEqual({ description: "Old intro", topline: "Old label" });
   });
 });

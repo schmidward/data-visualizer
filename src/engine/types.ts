@@ -31,7 +31,7 @@ export interface NumberFormat {
 /** Words that appear around the chart, in news style. */
 export interface GraphicText {
   /** Small label above the headline, e.g. "Election 2026". */
-  kicker?: string;
+  topline?: string;
   headline?: string;
   /** One- or two-sentence intro under the headline. */
   description?: string;

@@ -26,7 +26,7 @@ const labelSelect = input<HTMLSelectElement>("label-column");
 const valueSelect = input<HTMLSelectElement>("value-column");
 const highlightList = $<HTMLDivElement>("highlight-list");
 const valueList = $<HTMLFieldSetElement>("value-list");
-const TEXT_FIELDS: (keyof GraphicText)[] = ["kicker", "headline", "description", "chartLabel", "notes", "source", "sourceUrl", "credit", "altText"];
+const TEXT_FIELDS: (keyof GraphicText)[] = ["topline", "headline", "description", "chartLabel", "notes", "source", "sourceUrl", "credit", "altText"];
 
 let spec: GraphicSpec = loadDraft() ?? starterSpec();
 let previewWidth = 600;

@@ -10,7 +10,7 @@ export function figureCSS(theme: Theme): string {
 .dv-figure { margin: 0; padding: 0; font-family: ${theme.fonts.sans}; color: ${c.text}; background: ${c.surface}; }
 .dv-figure * { box-sizing: border-box; }
 .dv-header { margin: 0 0 14px; }
-.dv-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${c.textMuted}; }
+.dv-topline { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${c.textMuted}; }
 .dv-headline { margin: 0; font-family: ${theme.fonts.serif}; font-size: 24px; line-height: 1.2; font-weight: 700; }
 .dv-description { margin: 6px 0 0; font-size: 16px; line-height: 1.4; }
 .dv-chart-label { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: ${c.textMuted}; }

@@ -2,7 +2,7 @@ import { smartQuotes } from "../format";
 import type { GraphicText } from "../types";
 
 /**
- * Build the news-style frame around a chart: kicker, headline, description and
+ * Build the news-style frame around a chart: topline, headline, description and
  * chart label above; notes, source, credit and the data link below.
  * All text is set with textContent, so data and labels can never inject markup.
  */
@@ -23,7 +23,7 @@ export function buildFrame(text: GraphicText, opts: { dataHref?: string; dataFil
   const root = el("figure", "dv-figure");
 
   const header = el("header", "dv-header");
-  if (text.kicker) header.append(el("p", "dv-kicker", text.kicker));
+  if (text.topline) header.append(el("p", "dv-topline", text.topline));
   if (text.headline) header.append(el("h2", "dv-headline", text.headline));
   if (text.description) header.append(el("p", "dv-description", text.description));
   if (header.childElementCount) root.append(header);
