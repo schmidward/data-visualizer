@@ -25,6 +25,7 @@ const dataStatus = $<HTMLParagraphElement>("data-status");
 const labelSelect = input<HTMLSelectElement>("label-column");
 const valueSelect = input<HTMLSelectElement>("value-column");
 const highlightList = $<HTMLDivElement>("highlight-list");
+const valueList = $<HTMLFieldSetElement>("value-list");
 const TEXT_FIELDS: (keyof GraphicText)[] = ["kicker", "headline", "description", "chartLabel", "notes", "source", "sourceUrl", "credit", "altText"];
 
 let spec: GraphicSpec = loadDraft() ?? starterSpec();
@@ -108,23 +109,29 @@ function fillHighlights(): void {
         if (slot >= 0) radio.style.setProperty("--swatch", colors[slot]);
         swatches.append(radio);
       }
-      const valueToggle = document.createElement("input");
-      valueToggle.type = "checkbox";
-      valueToggle.className = "hl-value";
-      valueToggle.checked = !hidden.has(label);
-      valueToggle.disabled = !spec.bar.showValues;
-      valueToggle.setAttribute("aria-label", `Show value for ${label}`);
-      valueToggle.title = "Show this bar's value";
-      line.append(name, valueToggle, swatches);
+      line.append(name, swatches);
       return line;
+    }),
+  );
+
+  // Separate checklist: which bars print their value.
+  valueList.hidden = !spec.bar.showValues;
+  valueList.querySelector(".chip-list")!.replaceChildren(
+    ...labels.map((label) => {
+      const wrap = document.createElement("label");
+      wrap.className = "chip";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = label;
+      box.checked = !hidden.has(label);
+      wrap.append(box, document.createTextNode(label));
+      return wrap;
     }),
   );
 }
 
 function readHiddenValues(): string[] {
-  return [...highlightList.querySelectorAll<HTMLDivElement>(".hl-row")]
-    .filter((line) => !line.querySelector<HTMLInputElement>(".hl-value")?.checked)
-    .map((line) => line.dataset.label ?? "");
+  return [...valueList.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].filter((b) => !b.checked).map((b) => b.value);
 }
 
 function readHighlights(): GraphicSpec["bar"]["highlight"] {

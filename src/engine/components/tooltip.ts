@@ -3,7 +3,7 @@
  * keyboard focus, so readers without a mouse get the same information.
  */
 export interface Tooltip {
-  /** Show beside `anchor`: `gap` px past its right edge, or to its left when there's no room. */
+  /** Show `gap` px right of `anchor`; when that would run off the chart, sit just above it instead. */
   show(anchor: Element, lines: { label: string; value: string }, gap?: number): void;
   hide(): void;
 }
@@ -29,10 +29,14 @@ export function createTooltip(container: HTMLElement): Tooltip {
       const box = container.getBoundingClientRect();
       const mark = anchor.getBoundingClientRect();
       const right = mark.right - box.left + gap;
-      const fitsRight = right + tip.offsetWidth <= box.width;
-      const left = fitsRight ? right : Math.max(mark.left - box.left - gap - tip.offsetWidth, 0);
-      tip.style.left = `${left}px`;
-      tip.style.top = `${mark.top - box.top + mark.height / 2 - tip.offsetHeight / 2}px`;
+      if (right + tip.offsetWidth <= box.width) {
+        tip.style.left = `${right}px`;
+        tip.style.top = `${mark.top - box.top + mark.height / 2 - tip.offsetHeight / 2}px`;
+      } else {
+        // No room to the right (the longest bars): float above the value, never over the bar.
+        tip.style.left = `${Math.max(Math.min(mark.right - box.left - tip.offsetWidth, box.width - tip.offsetWidth), 0)}px`;
+        tip.style.top = `${mark.top - box.top - tip.offsetHeight - 6}px`;
+      }
     },
     hide() {
       tip.hidden = true;

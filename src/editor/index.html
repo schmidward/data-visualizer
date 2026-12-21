@@ -60,8 +60,12 @@
             <label>Axis ends at<input id="axis-max" type="number" step="any" placeholder="Auto" /></label>
           </div>
           <label class="check"><input type="checkbox" id="show-values" /> Show values on bars</label>
+          <fieldset id="value-list">
+            <legend>Show the value on <span class="hint">(uncheck to hide one bar's value)</span></legend>
+            <div class="chip-list"></div>
+          </fieldset>
           <fieldset>
-            <legend>Each bar <span class="hint">(123 = show its value · pick a color to highlight; bars on ∅ turn gray)</span></legend>
+            <legend>Highlight bars <span class="hint">(pick a color; bars left on ∅ turn gray)</span></legend>
             <div id="highlight-list" class="hl-list"></div>
           </fieldset>
         </section>
