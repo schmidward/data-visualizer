@@ -63,6 +63,7 @@ function fillForm(): void {
   for (const field of TEXT_FIELDS) input<HTMLInputElement | HTMLTextAreaElement>(`text-${field}`).value = spec.text[field] ?? "";
   input("slug").value = spec.slug;
   input("data-download").checked = spec.dataDownload;
+  input("tooltips").checked = spec.tooltips;
   fillHighlights();
   updateFractionRow();
 }
@@ -159,6 +160,7 @@ function readForm(): void {
     slug: input("slug").value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-"),
     palette: input<HTMLSelectElement>("palette").value,
     dataDownload: input("data-download").checked,
+    tooltips: input("tooltips").checked,
     text,
     format: {
       style: input<HTMLSelectElement>("num-style").value as GraphicSpec["format"]["style"],

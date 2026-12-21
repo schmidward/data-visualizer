@@ -134,3 +134,15 @@ describe("description", () => {
     expect(upgradeSpec(spec).text).toEqual({ description: "Old intro", topline: "Old label" });
   });
 });
+
+describe("tooltips", () => {
+  it("can be turned off", () => {
+    const on = document.createElement("div");
+    const off = document.createElement("div");
+    render(on, sample(), { width: 600 });
+    render(off, { ...sample(), tooltips: false }, { width: 600 });
+    expect(on.querySelector(".dv-tooltip")).not.toBeNull();
+    expect(off.querySelector(".dv-tooltip")).toBeNull();
+    expect(off.querySelector(".dv-bar")?.getAttribute("tabindex")).toBeNull();
+  });
+});

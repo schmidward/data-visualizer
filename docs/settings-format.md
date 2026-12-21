@@ -35,7 +35,8 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
     "min": null,
     "max": null
   },
-  "dataDownload": true
+  "dataDownload": true,
+  "tooltips": true
 }
 ```
 
@@ -60,6 +61,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | `bar.showValues` | Print each value at the end of its bar. |
 | `bar.hideValues` | Labels of bars whose value is hidden while `showValues` is on, for showing values on only some bars. |
 | `bar.min`, `bar.max` | Fix the axis range; `null` fits the data (always including zero). |
+| `tooltips` | Show a tooltip with the exact value when readers hover over or tab to a bar. Files without this field get `true`. |
 | `dataDownload` | Add a "Get the data" CSV link under the chart. |
 
 ## Versioning rules

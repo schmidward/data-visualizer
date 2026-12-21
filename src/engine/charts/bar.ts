@@ -106,7 +106,7 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
   const plot = svg.append("g").attr("transform", `translate(${plotLeft},${AXIS_SPACE})`);
   drawValueAxis(plot, x, { height: plotHeight, format: spec.format, theme, tickCount: narrow ? 4 : 6, fontFamily: font });
 
-  const tooltip = createTooltip(container);
+  const tooltip = spec.tooltips === false ? null : createTooltip(container);
   const barTop = (d: BarDatum) => d.y + (d.bandHeight - BAR_HEIGHT) / 2;
 
   const group = plot
@@ -116,15 +116,19 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
     .data(bars)
     .join("g")
     .attr("class", "dv-bar")
-    .attr("tabindex", 0)
-    .attr("aria-label", (d) => `${d.label}: ${fmt(d.value)}`)
-    .on("pointerenter focus", function (_event, d) {
-      // Anchor beside the value label when it's shown, otherwise beside the bar end.
-      const node = this as SVGGElement;
-      const anchor = node.querySelector(".dv-value") ?? node.querySelector("path") ?? node;
-      tooltip.show(anchor, { label: d.label, value: fmt(d.value) });
-    })
-    .on("pointerleave blur", () => tooltip.hide());
+    .attr("aria-label", (d) => `${d.label}: ${fmt(d.value)}`);
+
+  if (tooltip) {
+    group
+      .attr("tabindex", 0)
+      .on("pointerenter focus", function (_event, d) {
+        // Anchor beside the value label when it's shown, otherwise beside the bar end.
+        const node = this as SVGGElement;
+        const anchor = node.querySelector(".dv-value") ?? node.querySelector("path") ?? node;
+        tooltip.show(anchor, { label: d.label, value: fmt(d.value) });
+      })
+      .on("pointerleave blur", () => tooltip.hide());
+  }
 
   // Generous invisible hit area covering the whole band.
   group

@@ -15,6 +15,7 @@ export function createSpec(partial: Partial<GraphicSpec> = {}): GraphicSpec {
     palette: "harbor",
     bar: { labelColumn: "", valueColumn: "", sort: "none", highlight: [], showValues: true, hideValues: [], min: null, max: null },
     dataDownload: true,
+    tooltips: true,
     ...partial,
   };
 }
@@ -53,7 +54,7 @@ export function upgradeSpec(spec: GraphicSpec): GraphicSpec {
   if (text.kicker && !text.topline) text.topline = text.kicker;
   delete text.chatter;
   delete text.kicker;
-  return { ...spec, text, bar: { ...spec.bar, highlight, hideValues: spec.bar?.hideValues ?? [] } };
+  return { ...spec, tooltips: spec.tooltips ?? true, text, bar: { ...spec.bar, highlight, hideValues: spec.bar?.hideValues ?? [] } };
 }
 
 /** Check a spec loaded from a file before rendering it. Returns problems in plain words. */

@@ -91,6 +91,8 @@ export interface GraphicSpec {
   bar: BarOptions;
   /** Allow readers to download the data as CSV. */
   dataDownload: boolean;
+  /** Show a tooltip with the exact value when readers hover over or tab to a mark. */
+  tooltips: boolean;
 }
 
 /** Visual settings that are the same for every graphic on a site. */
