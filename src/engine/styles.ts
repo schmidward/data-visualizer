@@ -23,6 +23,8 @@ export function figureCSS(theme: Theme): string {
 .dv-notes strong { color: ${c.text}; }
 .dv-credits { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .dv-data-link { color: ${c.text}; font-weight: 600; }
+.dv-source-link { color: inherit; text-decoration: underline; text-decoration-color: ${c.axis}; text-underline-offset: 2px; }
+.dv-source-link:hover { color: ${c.text}; }
 .dv-tooltip { position: absolute; z-index: 2; pointer-events: none; padding: 6px 10px; border-radius: 6px; background: ${c.surface}; border: 1px solid ${c.grid}; box-shadow: 0 2px 8px rgba(0,0,0,0.12); font-size: 13px; line-height: 1.3; white-space: nowrap; }
 .dv-tooltip-label { color: ${c.textMuted}; }
 .dv-tooltip-value { font-weight: 700; font-size: 15px; }

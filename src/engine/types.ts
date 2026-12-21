@@ -39,6 +39,8 @@ export interface GraphicText {
   chartLabel?: string;
   notes?: string;
   source?: string;
+  /** Web address the source name links to. Only http and https links are used. */
+  sourceUrl?: string;
   credit?: string;
   /** Description read by screen readers instead of the chart. */
   altText?: string;

@@ -89,3 +89,26 @@ describe("frame", () => {
     expect(el.querySelector(".dv-credit")?.textContent).toBe("Credit: Jane Doe");
   });
 });
+
+describe("source link", () => {
+  const draw = (sourceUrl: string) => {
+    const el = document.createElement("div");
+    const { columns, rows } = parseTable("a,b\nx,1");
+    render(el, withData(createSpec({ text: { source: "Census", sourceUrl } }), columns, rows), { width: 600 });
+    return el;
+  };
+  it("links the source name", () => {
+    const a = draw("https://data.census.gov").querySelector<HTMLAnchorElement>(".dv-source-link");
+    expect(a?.href).toBe("https://data.census.gov/");
+    expect(a?.textContent).toBe("Census");
+    expect(a?.rel).toContain("noopener");
+  });
+  it("adds https to a bare domain", () => {
+    expect(draw("census.gov").querySelector<HTMLAnchorElement>(".dv-source-link")?.href).toBe("https://census.gov/");
+  });
+  it("refuses script links", () => {
+    const el = draw("javascript:alert(1)");
+    expect(el.querySelector(".dv-source-link")).toBeNull();
+    expect(el.querySelector(".dv-source")?.textContent).toBe("Source: Census");
+  });
+});

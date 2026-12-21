@@ -14,6 +14,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
     "chartLabel": "Residents",
     "notes": "Optional note.",
     "source": "U.S. Census Bureau, 2020 Census",
+    "sourceUrl": "https://data.census.gov",
     "credit": "Your Name",
     "altText": "Description for screen readers."
   },
@@ -45,6 +46,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | `slug` | Short URL-safe name. Used for file names. |
 | `type` | Chart type. Phase 1 supports `"bar"`. |
 | `text` | Words around the chart. Every field is optional; empty ones are left out. Straight quotes become curly quotes when rendered. |
+| `text.sourceUrl` | Optional web address. The source name becomes a link that opens in a new tab. Only `http` and `https` addresses are used; a bare `example.com` gets `https://` added. |
 | `columns`, `data` | The table, after type conversion: numbers, `true`/`false`, text, or `null` for blanks. Codes with leading zeros (ZIP, FIPS) stay text. |
 | `format.style` | `"number"` (1,234), `"percent"` (12%) or `"currency"` ($1,234). |
 | `format.decimals` | Digits after the decimal point on labels and tooltips. Axis ticks drop decimals they don't need. |

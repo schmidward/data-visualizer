@@ -44,7 +44,20 @@ export function buildFrame(text: GraphicText, opts: { dataHref?: string; dataFil
     footer.append(notes);
   }
   const credits = el("p", "dv-credits");
-  if (text.source) credits.append(el("span", "dv-source", `Source: ${text.source}`));
+  if (text.source) {
+    const source = el("span", "dv-source", "Source: ");
+    const href = safeUrl(text.sourceUrl);
+    if (href) {
+      const link = el("a", "dv-source-link", text.source);
+      link.href = href;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      source.append(link);
+    } else {
+      source.append(document.createTextNode(smartQuotes(text.source)));
+    }
+    credits.append(source);
+  }
   if (text.credit) credits.append(el("span", "dv-credit", `Credit: ${text.credit}`));
   if (opts.dataHref) {
     const link = el("a", "dv-data-link", "Get the data");
@@ -56,4 +69,17 @@ export function buildFrame(text: GraphicText, opts: { dataHref?: string; dataFil
   if (footer.childElementCount) root.append(footer);
 
   return { root, body };
+}
+
+/** Accept only absolute http(s) links, so a pasted javascript: or data: URL can't run. */
+export function safeUrl(value: string | undefined): string | null {
+  if (!value) return null;
+  const trimmed = value.trim();
+  const candidate = /^[a-z][a-z0-9+.-]*:/i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const url = new URL(candidate);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
 }
