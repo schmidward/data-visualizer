@@ -1,5 +1,5 @@
 import { numericColumns, textColumns } from "./data";
-import type { GraphicSpec, Row } from "./types";
+import type { GraphicSpec, Highlight, Row } from "./types";
 import { ENGINE_VERSION } from "./version";
 
 /** A blank bar-chart spec with sensible news defaults. */
@@ -33,9 +33,19 @@ export function withData(spec: GraphicSpec, columns: string[], rows: Row[]): Gra
       ...spec.bar,
       labelColumn,
       valueColumn: keep(spec.bar.valueColumn, nums, nums[0] ?? ""),
-      highlight: spec.bar.highlight.filter((h) => rows.some((r) => String(r[labelColumn]) === h)),
+      highlight: spec.bar.highlight.filter((h) => rows.some((r) => String(r[labelColumn]) === h.label)),
     },
   };
+}
+
+/**
+ * Bring a spec saved by an older engine up to the current format.
+ * 0.1: highlight was a list of labels, all drawn in the first color.
+ */
+export function upgradeSpec(spec: GraphicSpec): GraphicSpec {
+  const raw = (spec.bar?.highlight ?? []) as unknown[];
+  const highlight: Highlight[] = raw.map((h) => (typeof h === "string" ? { label: h, color: 0 } : (h as Highlight)));
+  return { ...spec, bar: { ...spec.bar, highlight } };
 }
 
 /** Check a spec loaded from a file before rendering it. Returns problems in plain words. */

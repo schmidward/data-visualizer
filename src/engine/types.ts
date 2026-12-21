@@ -51,14 +51,23 @@ export interface BarOptions {
   valueColumn: string;
   /** "none" keeps the data order. */
   sort: "none" | "descending" | "ascending";
-  /** Labels of bars drawn in the highlight color; the rest are drawn muted. Empty = all bars same color. */
-  highlight: string[];
+  /**
+   * Bars drawn in a palette color; every other bar is drawn muted.
+   * Empty = all bars in the palette's first color.
+   */
+  highlight: Highlight[];
   /** Show the value at the end of each bar. */
   showValues: boolean;
   /** Fix the axis start; null = 0 or the data minimum if negative. */
   min: number | null;
   /** Fix the axis end; null = fit the data. */
   max: number | null;
+}
+
+/** One highlighted bar: its label and the palette slot (0 = first color) it is drawn in. */
+export interface Highlight {
+  label: string;
+  color: number;
 }
 
 export interface GraphicSpec {

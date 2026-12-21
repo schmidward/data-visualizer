@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSpec, parseTable, render, withData } from "../src/engine";
+import { createSpec, parseTable, render, upgradeSpec, withData } from "../src/engine";
 import { barPath, sortRows } from "../src/engine/charts/bar";
 
 function sample() {
@@ -26,18 +26,33 @@ describe("render", () => {
     expect(el.querySelector(".dv-chart")?.getAttribute("aria-label")).toBe("Alt");
   });
 
-  it("puts labels above bars on narrow screens", () => {
+  it("keeps labels left of the bars on narrow screens", () => {
     const el = document.createElement("div");
     render(el, sample(), { width: 320 });
-    expect(el.querySelector(".dv-bar text")?.getAttribute("text-anchor")).toBe("start");
+    expect(el.querySelector(".dv-bar text")?.getAttribute("text-anchor")).toBe("end");
   });
 
   it("mutes bars that aren't highlighted", () => {
     const el = document.createElement("div");
     const spec = sample();
-    render(el, { ...spec, bar: { ...spec.bar, highlight: ["B"] } }, { width: 600 });
+    render(el, { ...spec, bar: { ...spec.bar, highlight: [{ label: "B", color: 0 }] } }, { width: 600 });
     const fills = [...el.querySelectorAll(".dv-bar path")].map((p) => p.getAttribute("fill"));
     expect(new Set(fills).size).toBe(2);
+  });
+
+  it("draws each highlighted bar in its own color", () => {
+    const el = document.createElement("div");
+    const spec = sample();
+    const highlight = [{ label: "A", color: 0 }, { label: "B", color: 2 }];
+    render(el, { ...spec, bar: { ...spec.bar, highlight } }, { width: 600 });
+    const fills = [...el.querySelectorAll(".dv-bar path")].map((p) => p.getAttribute("fill"));
+    expect(new Set(fills).size).toBe(3);
+    expect(fills[0]).not.toBe(fills[1]);
+  });
+
+  it("upgrades 0.1 highlight lists", () => {
+    const old = { ...sample(), bar: { ...sample().bar, highlight: ["B"] as unknown as never[] } };
+    expect(upgradeSpec(old).bar.highlight).toEqual([{ label: "B", color: 0 }]);
   });
 
   it("escapes markup in labels and text", () => {

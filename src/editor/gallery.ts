@@ -14,7 +14,7 @@ function card(parent: HTMLElement, label: string, width: number, spec: GraphicSp
 
 const { columns, rows } = parseTable(SAMPLE_CSV);
 const base = withData(
-  createSpec({ slug: "mo-largest-cities", text: { ...SAMPLE_TEXT }, bar: { ...createSpec().bar, sort: "descending", highlight: ["Kansas City", "St. Louis"] } }),
+  createSpec({ slug: "mo-largest-cities", text: { ...SAMPLE_TEXT }, bar: { ...createSpec().bar, sort: "descending", highlight: [{ label: "Kansas City", color: 0 }, { label: "St. Louis", color: 1 }] } }),
   columns,
   rows,
 );

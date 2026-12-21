@@ -6,14 +6,17 @@ import { formatNumber } from "../format";
 import { paletteColors } from "../theme";
 import type { GraphicSpec, Row, Theme } from "../types";
 
-/** Below this width, labels sit above their bars instead of beside them. */
-export const STACKED_LABEL_BREAKPOINT = 480;
+/** Below this width, type gets slightly smaller and labels may take a larger share of the width. */
+export const NARROW_BREAKPOINT = 480;
 
 const BAR_HEIGHT = 22;
 const BAR_GAP = 10;
 const LABEL_SIZE = 14;
+const LABEL_SIZE_NARROW = 13;
 const LABEL_LINE = 17;
+const LABEL_LINE_NARROW = 15;
 const VALUE_SIZE = 13;
+const VALUE_SIZE_NARROW = 12;
 const AXIS_SPACE = 24;
 const LABEL_GAP = 10;
 const VALUE_GAP = 6;
@@ -43,27 +46,30 @@ export function sortRows(rows: Row[], valueColumn: string, sort: GraphicSpec["ba
 export function renderBar(container: HTMLElement, spec: GraphicSpec, width: number, theme: Theme): void {
   const { labelColumn, valueColumn } = spec.bar;
   const font = theme.fonts.sans;
-  const stacked = width < STACKED_LABEL_BREAKPOINT;
+  const narrow = width < NARROW_BREAKPOINT;
+  const labelSize = narrow ? LABEL_SIZE_NARROW : LABEL_SIZE;
+  const labelLine = narrow ? LABEL_LINE_NARROW : LABEL_LINE;
+  const valueSize = narrow ? VALUE_SIZE_NARROW : VALUE_SIZE;
   const rows = sortRows(spec.data, valueColumn, spec.bar.sort).filter((r) => typeof r[valueColumn] === "number");
 
   const values = rows.map((r) => r[valueColumn] as number);
   const fmt = (v: number) => formatNumber(v, spec.format);
-  const valueWidth = spec.bar.showValues ? (d3max(values, (v) => textWidth(fmt(v), VALUE_SIZE, font, 600)) ?? 0) + VALUE_GAP : 0;
+  const valueWidth = spec.bar.showValues ? (d3max(values, (v) => textWidth(fmt(v), valueSize, font, 600)) ?? 0) + VALUE_GAP : 0;
   const negWidth = spec.bar.showValues && values.some((v) => v < 0) ? valueWidth : 0;
 
   const labels = rows.map((r) => (r[labelColumn] === null ? "" : String(r[labelColumn])));
-  const longest = d3max(labels, (l) => textWidth(l, LABEL_SIZE, font)) ?? 0;
-  const labelWidth = stacked ? 0 : Math.min(longest, width * 0.36);
+  const longest = d3max(labels, (l) => textWidth(l, labelSize, font)) ?? 0;
+  // Labels always sit left of the bars. Long ones wrap onto extra lines.
+  const labelWidth = Math.min(longest, width * (narrow ? 0.4 : 0.36));
 
-  const plotLeft = stacked ? negWidth : labelWidth + LABEL_GAP + negWidth;
+  const plotLeft = labelWidth + LABEL_GAP + negWidth;
   const plotWidth = Math.max(width - plotLeft - valueWidth - 4, 40);
 
   // Lay out each bar's band: wrapped label lines plus the bar itself.
   let cursor = 0;
   const bars: BarDatum[] = rows.map((row, i) => {
-    const lines = wrapLines(labels[i], stacked ? width : labelWidth, LABEL_SIZE, font);
-    const labelBlock = lines.length * LABEL_LINE;
-    const bandHeight = stacked ? labelBlock + 4 + BAR_HEIGHT : Math.max(BAR_HEIGHT, labelBlock);
+    const lines = wrapLines(labels[i], labelWidth, labelSize, font);
+    const bandHeight = Math.max(BAR_HEIGHT, lines.length * labelLine);
     const datum = { row, label: labels[i], value: values[i], lines, y: cursor, bandHeight };
     cursor += bandHeight + BAR_GAP;
     return datum;
@@ -72,15 +78,19 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
 
   const lo = spec.bar.min ?? Math.min(0, d3min(values) ?? 0);
   const hi = spec.bar.max ?? Math.max(0, d3max(values) ?? 0);
-  const x = scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([0, plotWidth]).nice(stacked ? 4 : 6);
+  const x = scaleLinear().domain([lo, hi === lo ? lo + 1 : hi]).range([0, plotWidth]).nice(narrow ? 4 : 6);
 
   // Bars grow from zero, or from the axis start when it is fixed above zero.
   const [d0, d1] = x.domain();
   const base = Math.min(Math.max(0, d0), d1);
 
   const colors = paletteColors(theme, spec.palette);
-  const highlight = new Set(spec.bar.highlight);
-  const fill = (d: BarDatum) => (highlight.size === 0 || highlight.has(d.label) ? colors[0] : theme.colors.muted);
+  const highlight = new Map(spec.bar.highlight.map((h) => [h.label, h.color]));
+  const fill = (d: BarDatum) => {
+    if (highlight.size === 0) return colors[0];
+    const slot = highlight.get(d.label);
+    return slot === undefined ? theme.colors.muted : colors[slot % colors.length];
+  };
 
   const svg = select(container)
     .append("svg")
@@ -91,10 +101,10 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
     .attr("aria-hidden", spec.text.altText ? "true" : null);
 
   const plot = svg.append("g").attr("transform", `translate(${plotLeft},${AXIS_SPACE})`);
-  drawValueAxis(plot, x, { height: plotHeight, format: spec.format, theme, tickCount: stacked ? 4 : 6, fontFamily: font });
+  drawValueAxis(plot, x, { height: plotHeight, format: spec.format, theme, tickCount: narrow ? 4 : 6, fontFamily: font });
 
   const tooltip = createTooltip(container);
-  const barTop = (d: BarDatum) => (stacked ? d.y + d.lines.length * LABEL_LINE + 4 : d.y + (d.bandHeight - BAR_HEIGHT) / 2);
+  const barTop = (d: BarDatum) => d.y + (d.bandHeight - BAR_HEIGHT) / 2;
 
   const group = plot
     .append("g")
@@ -114,7 +124,7 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
   group
     .append("rect")
     .attr("class", "dv-hit")
-    .attr("x", stacked ? 0 : -plotLeft)
+    .attr("x", -plotLeft)
     .attr("y", (d) => d.y - BAR_GAP / 2)
     .attr("width", width)
     .attr("height", (d) => d.bandHeight + BAR_GAP)
@@ -125,29 +135,20 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
     .attr("d", (d) => barPath(x(Math.min(base, d.value)), x(Math.max(base, d.value)), barTop(d), BAR_HEIGHT, d.value >= base))
     .attr("fill", fill);
 
-  // Labels: beside the bar (right-aligned) or above it on narrow screens.
+  // Labels sit left of the axis, right-aligned and vertically centered on their bar.
   const label = group
     .append("text")
     .attr("font-family", font)
-    .attr("font-size", LABEL_SIZE)
+    .attr("font-size", labelSize)
     .attr("fill", theme.colors.text)
     .attr("font-weight", (d) => (highlight.has(d.label) ? 600 : 400))
-    .attr("text-anchor", stacked ? "start" : "end")
-    // A halo in the surface color keeps labels readable where gridlines pass behind them.
-    .attr("stroke", theme.colors.surface)
-    .attr("stroke-width", stacked ? 4 : 0)
-    .attr("stroke-linejoin", "round")
-    .attr("paint-order", "stroke");
+    .attr("text-anchor", "end");
   label
     .selectAll("tspan")
     .data((d) => d.lines.map((line, i) => ({ line, i, d })))
     .join("tspan")
-    .attr("x", stacked ? -negWidth : -(LABEL_GAP + negWidth))
-    .attr("y", ({ i, d }) =>
-      stacked
-        ? d.y + (i + 1) * LABEL_LINE - 4
-        : d.y + (d.bandHeight - d.lines.length * LABEL_LINE) / 2 + (i + 1) * LABEL_LINE - 4,
-    )
+    .attr("x", -(LABEL_GAP + negWidth))
+    .attr("y", ({ i, d }) => d.y + (d.bandHeight - d.lines.length * labelLine) / 2 + (i + 1) * labelLine - (labelLine - labelSize * 0.7) / 2)
     .text(({ line }) => line);
 
   if (spec.bar.showValues) {
@@ -155,7 +156,7 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
       .append("text")
       .attr("class", "dv-value")
       .attr("font-family", font)
-      .attr("font-size", VALUE_SIZE)
+      .attr("font-size", valueSize)
       .attr("font-weight", 600)
       .attr("fill", theme.colors.text)
       .attr("stroke", theme.colors.surface)
@@ -164,7 +165,7 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
       .attr("paint-order", "stroke")
       .attr("text-anchor", (d) => (d.value < 0 ? "end" : "start"))
       .attr("x", (d) => (d.value < 0 ? x(d.value) - VALUE_GAP : x(d.value) + VALUE_GAP))
-      .attr("y", (d) => barTop(d) + BAR_HEIGHT / 2 + VALUE_SIZE * 0.35)
+      .attr("y", (d) => barTop(d) + BAR_HEIGHT / 2 + valueSize * 0.35)
       .text((d) => fmt(d.value));
   }
 }

@@ -6,6 +6,7 @@ import {
   parseTable,
   render,
   toCSV,
+  upgradeSpec,
   validateSpec,
   withData,
   type GraphicSpec,
@@ -38,7 +39,7 @@ for (const [key, palette] of Object.entries(defaultTheme.palettes)) {
 function starterSpec(): GraphicSpec {
   const { columns, rows } = parseTable(SAMPLE_CSV);
   return withData(
-    createSpec({ slug: "mo-largest-cities", text: { ...SAMPLE_TEXT }, bar: { ...createSpec().bar, sort: "descending", highlight: ["Kansas City", "St. Louis"] } }),
+    createSpec({ slug: "mo-largest-cities", text: { ...SAMPLE_TEXT }, bar: { ...createSpec().bar, sort: "descending", highlight: [{ label: "Kansas City", color: 0 }, { label: "St. Louis", color: 1 }] } }),
     columns,
     rows,
   );
@@ -76,20 +77,48 @@ function fillColumnSelects(): void {
     : "No data yet.";
 }
 
+/**
+ * One row per bar label with a row of color swatches: "none" plus each
+ * palette color. Picking a swatch highlights that bar in that color.
+ */
 function fillHighlights(): void {
   const labels = [...new Set(spec.data.map((r) => String(r[spec.bar.labelColumn] ?? "")))].filter(Boolean);
+  const colors = defaultTheme.palettes[spec.palette]?.colors ?? Object.values(defaultTheme.palettes)[0].colors;
+  const current = new Map(spec.bar.highlight.map((h) => [h.label, h.color]));
   highlightList.replaceChildren(
-    ...labels.map((label) => {
-      const wrap = document.createElement("label");
-      wrap.className = "chip";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = label;
-      box.checked = spec.bar.highlight.includes(label);
-      wrap.append(box, document.createTextNode(label));
-      return wrap;
+    ...labels.map((label, row) => {
+      const line = document.createElement("div");
+      line.className = "hl-row";
+      line.dataset.label = label;
+      const name = Object.assign(document.createElement("span"), { className: "hl-name", textContent: label });
+      const swatches = document.createElement("div");
+      swatches.className = "hl-swatches";
+      swatches.setAttribute("role", "radiogroup");
+      swatches.setAttribute("aria-label", `Color for ${label}`);
+      const options = [-1, ...colors.map((_, i) => i)];
+      for (const slot of options) {
+        const radio = document.createElement("input");
+        radio.type = "radio";
+        radio.name = `hl-${row}`;
+        radio.value = String(slot);
+        radio.className = slot < 0 ? "hl-swatch hl-none" : "hl-swatch";
+        radio.checked = (current.get(label) ?? -1) === slot;
+        radio.setAttribute("aria-label", slot < 0 ? "No highlight" : `Color ${slot + 1}`);
+        if (slot >= 0) radio.style.setProperty("--swatch", colors[slot]);
+        swatches.append(radio);
+      }
+      line.append(name, swatches);
+      return line;
     }),
   );
+}
+
+function readHighlights(): GraphicSpec["bar"]["highlight"] {
+  return [...highlightList.querySelectorAll<HTMLDivElement>(".hl-row")].flatMap((line) => {
+    const picked = line.querySelector<HTMLInputElement>("input:checked");
+    const color = picked ? Number(picked.value) : -1;
+    return color >= 0 ? [{ label: line.dataset.label ?? "", color }] : [];
+  });
 }
 
 function updateFractionRow(): void {
@@ -125,7 +154,7 @@ function readForm(): void {
       showValues: input("show-values").checked,
       min: num("axis-min"),
       max: num("axis-max"),
-      highlight: [...highlightList.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value),
+      highlight: readHighlights(),
     },
   };
 }
@@ -159,7 +188,7 @@ dataInput.addEventListener("input", () => {
 $("settings").addEventListener("input", (event) => {
   if (event.target === dataInput) return;
   readForm();
-  if (event.target === labelSelect) fillHighlights();
+  if (event.target === labelSelect || (event.target as HTMLElement).id === "palette") fillHighlights();
   updateFractionRow();
   draw();
 });
@@ -206,7 +235,7 @@ input("open-file").addEventListener("change", async (event) => {
     return;
   }
   showMessage("");
-  spec = { ...createSpec(), ...(parsed as GraphicSpec) };
+  spec = upgradeSpec({ ...createSpec(), ...(parsed as GraphicSpec) });
   fillForm();
   draw();
 });
@@ -249,7 +278,7 @@ function loadDraft(): GraphicSpec | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return validateSpec(parsed).length ? null : { ...createSpec(), ...parsed };
+    return validateSpec(parsed).length ? null : upgradeSpec({ ...createSpec(), ...parsed });
   } catch {
     return null;
   }

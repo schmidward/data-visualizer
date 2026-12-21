@@ -4,7 +4,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 
 ```json
 {
-  "engineVersion": "0.1.0",
+  "engineVersion": "0.2.0",
   "slug": "mo-largest-cities",
   "type": "bar",
   "text": {
@@ -28,7 +28,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
     "labelColumn": "City",
     "valueColumn": "Population",
     "sort": "descending",
-    "highlight": ["Kansas City", "St. Louis"],
+    "highlight": [{ "label": "Kansas City", "color": 0 }, { "label": "St. Louis", "color": 1 }],
     "showValues": true,
     "min": null,
     "max": null
@@ -53,7 +53,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | `palette` | Palette name from the theme: `harbor`, `ember` or `confluence`. |
 | `bar.labelColumn`, `bar.valueColumn` | Which columns hold bar labels and values. |
 | `bar.sort` | `"none"` (data order), `"descending"` or `"ascending"`. |
-| `bar.highlight` | Labels drawn in the palette's first color. Other bars turn gray. Empty means every bar is colored. |
+| `bar.highlight` | Bars to color, each with its palette slot (`0` = first color). Different bars can use different colors. Other bars turn gray. Empty means every bar uses the first color. Files from engine 0.1, which stored a plain list of labels, are upgraded automatically. |
 | `bar.showValues` | Print each value at the end of its bar. |
 | `bar.min`, `bar.max` | Fix the axis range; `null` fits the data (always including zero). |
 | `dataDownload` | Add a "Get the data" CSV link under the chart. |
