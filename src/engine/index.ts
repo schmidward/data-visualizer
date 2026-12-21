@@ -4,7 +4,7 @@ export { parseTable, convertCell, numericColumns, textColumns, toCSV } from "./d
 export { formatNumber, formatAPDate, smartQuotes } from "./format";
 export { defaultTheme, paletteColors } from "./theme";
 export { inspectX } from "./xvalues";
-export { bestJoin, featureProperties, featureValue, guessLatLon, guessNameProperty, joinReport, loadBoundary, normalizeKey } from "./geo";
+export { ArcgisUnreachableError, arcgisDownloadUrl, arcgisLayerUrl, bestJoin, featureProperties, loadArcgisLayer, featureValue, guessLatLon, guessNameProperty, joinReport, loadBoundary, normalizeKey } from "./geo";
 export { DEFAULT_MAP } from "./spec";
 export { ENGINE_VERSION } from "./version";
 export type * from "./types";

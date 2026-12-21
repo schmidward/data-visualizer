@@ -63,6 +63,12 @@
             </label>
             <label>Boundaries<select id="map-boundary"></select></label>
             <label class="button small">Upload boundaries (GeoJSON or TopoJSON)…<input type="file" id="boundary-file" accept=".json,.geojson,.topojson,application/json,application/geo+json" hidden /></label>
+            <label for="arcgis-url">Or load an ArcGIS map layer</label>
+            <div class="inline-field">
+              <input id="arcgis-url" type="url" placeholder="https://…/MapServer/0" />
+              <button type="button" class="small" id="arcgis-load">Load</button>
+            </div>
+            <p class="hint" id="arcgis-status" aria-live="polite"></p>
           </div>
           <label><span id="category-label">Labels</span><select id="category-column"></select></label>
           <div data-show="map areas">

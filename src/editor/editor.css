@@ -69,3 +69,5 @@ legend { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 
 .note select, .note textarea { margin-top: 0 !important; }
 .note button { font-size: 12px; padding: 2px 8px; }
 button.small { font-size: 13px; padding: 4px 10px; }
+.inline-field { display: flex; gap: 6px; }
+.inline-field input { flex: 1; min-width: 0; }

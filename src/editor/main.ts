@@ -7,6 +7,9 @@ import {
   guessLatLon,
   guessNameProperty,
   joinReport,
+  ArcgisUnreachableError,
+  arcgisDownloadUrl,
+  loadArcgisLayer,
   loadBoundary,
   defaultTheme,
   numericColumns,
@@ -429,7 +432,7 @@ dataInput.addEventListener("input", () => {
 $("settings").addEventListener("input", (event) => {
   const target = event.target as HTMLElement;
   if (target === dataInput) return;
-  if (target === boundarySelect || target.id === "boundary-file") return;
+  if (target === boundarySelect || target.id === "boundary-file" || target.id === "arcgis-url") return;
   const previousType = spec.type;
   const previousKind = spec.map.kind;
   readForm();
@@ -465,6 +468,49 @@ boundarySelect.addEventListener("change", () => {
   draw();
 });
 
+/** Put a newly loaded boundary into the graphic and line the data up with it. */
+function useBoundary(boundary: Boundary): void {
+  spec = { ...spec, map: { ...spec.map, boundary, joinProperty: "", nameProperty: guessNameProperty(boundary), highlight: [] } };
+  autoMap();
+  fillColumns();
+  fillMap();
+  updateVisibility();
+  draw();
+}
+
+$("arcgis-load").addEventListener("click", async () => {
+  const status = $("arcgis-status");
+  const button = $<HTMLButtonElement>("arcgis-load");
+  const url = $("arcgis-url").value;
+  if (!url.trim()) return;
+  button.disabled = true;
+  status.textContent = "Loading shapes from the map server…";
+  try {
+    const boundary = await loadArcgisLayer(url);
+    status.textContent = `Loaded ${boundary.features.length} areas from "${boundary.name}". They're saved in the graphic, so it won't depend on that server later.`;
+    useBoundary(boundary);
+  } catch (error) {
+    status.textContent = (error as Error).message;
+    if (error instanceof ArcgisUnreachableError) {
+      // Opening the link directly isn't blocked, so offer the file as a download to upload.
+      const link = Object.assign(document.createElement("a"), { href: arcgisDownloadUrl(url), target: "_blank", rel: "noopener", textContent: "Open the shapes as a file" });
+      status.append(
+        " ",
+        link,
+        ", save it (for example as wards.geojson), then use Upload boundaries above. Layers with more areas than the server sends at once may need a GeoJSON export from the site instead.",
+      );
+    }
+  } finally {
+    button.disabled = false;
+  }
+});
+$("arcgis-url").addEventListener("keydown", (event) => {
+  if ((event as KeyboardEvent).key === "Enter") {
+    event.preventDefault();
+    $("arcgis-load").click();
+  }
+});
+
 $("boundary-file").addEventListener("change", async (event) => {
   const field = event.target as HTMLInputElement;
   const file = field.files?.[0];
@@ -478,12 +524,7 @@ $("boundary-file").addEventListener("change", async (event) => {
     return;
   }
   showMessage(file.size > 3_000_000 ? "This boundary file is large, so the graphic will be too. A simplified file (for example from mapshaper.org) keeps embeds fast." : "");
-  spec = { ...spec, map: { ...spec.map, boundary, joinProperty: "", nameProperty: guessNameProperty(boundary), highlight: [] } };
-  autoMap();
-  fillColumns();
-  fillMap();
-  updateVisibility();
-  draw();
+  useBoundary(boundary);
 });
 
 $("add-annotation").addEventListener("click", () => {
