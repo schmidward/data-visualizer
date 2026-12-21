@@ -1,0 +1,67 @@
+import { describe, expect, it } from "vitest";
+import { createSpec, parseTable, render, withData } from "../src/engine";
+import { barPath, sortRows } from "../src/engine/charts/bar";
+
+function sample() {
+  const { columns, rows } = parseTable("City,Pop\nA,10\nB,30\nC,-5\nD,20");
+  return withData(createSpec({ slug: "test", text: { headline: "Head", source: "Census", altText: "Alt" } }), columns, rows);
+}
+
+describe("withData", () => {
+  it("picks a text label column and a numeric value column", () => {
+    const spec = sample();
+    expect(spec.bar.labelColumn).toBe("City");
+    expect(spec.bar.valueColumn).toBe("Pop");
+  });
+});
+
+describe("render", () => {
+  it("draws one bar per numeric row with the frame around it", () => {
+    const el = document.createElement("div");
+    render(el, sample(), { width: 600 });
+    expect(el.querySelectorAll(".dv-bar")).toHaveLength(4);
+    expect(el.querySelector(".dv-headline")?.textContent).toBe("Head");
+    expect(el.querySelector(".dv-source")?.textContent).toBe("Source: Census");
+    expect(el.querySelector(".dv-data-link")).not.toBeNull();
+    expect(el.querySelector(".dv-chart")?.getAttribute("aria-label")).toBe("Alt");
+  });
+
+  it("puts labels above bars on narrow screens", () => {
+    const el = document.createElement("div");
+    render(el, sample(), { width: 320 });
+    expect(el.querySelector(".dv-bar text")?.getAttribute("text-anchor")).toBe("start");
+  });
+
+  it("mutes bars that aren't highlighted", () => {
+    const el = document.createElement("div");
+    const spec = sample();
+    render(el, { ...spec, bar: { ...spec.bar, highlight: ["B"] } }, { width: 600 });
+    const fills = [...el.querySelectorAll(".dv-bar path")].map((p) => p.getAttribute("fill"));
+    expect(new Set(fills).size).toBe(2);
+  });
+
+  it("escapes markup in labels and text", () => {
+    const el = document.createElement("div");
+    const { columns, rows } = parseTable('name,v\n"<img src=x onerror=alert(1)>",1');
+    render(el, withData(createSpec({ text: { headline: "<b>hi</b>" } }), columns, rows), { width: 600 });
+    expect(el.querySelector("img")).toBeNull();
+    expect(el.querySelector("b")).toBeNull();
+  });
+
+  it("omits the data link when downloads are off", () => {
+    const el = document.createElement("div");
+    render(el, { ...sample(), dataDownload: false }, { width: 600 });
+    expect(el.querySelector(".dv-data-link")).toBeNull();
+  });
+});
+
+describe("bar helpers", () => {
+  it("sorts by value", () => {
+    const spec = sample();
+    expect(sortRows(spec.data, "Pop", "descending").map((r) => r.City)).toEqual(["B", "D", "A", "C"]);
+  });
+  it("rounds only the data end", () => {
+    expect(barPath(0, 100, 0, 20, true)).toMatch(/^M0,0H96Q100,0/);
+    expect(barPath(10, 10, 0, 20, true)).toBe("");
+  });
+});

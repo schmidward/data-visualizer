@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Data Visualizer</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./editor.css" />
+  </head>
+  <body>
+    <header class="app-bar">
+      <h1>Data Visualizer</h1>
+      <div class="app-actions">
+        <button type="button" id="new-graphic">New</button>
+        <label class="button">Open…<input type="file" id="open-file" accept=".json,application/json" hidden /></label>
+        <button type="button" id="save-file" class="primary">Save</button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <form class="panel" id="settings" autocomplete="off">
+        <section>
+          <h2>1. Data</h2>
+          <label for="data-input">Paste from a spreadsheet, or type CSV</label>
+          <textarea id="data-input" rows="9" spellcheck="false"></textarea>
+          <label class="button small">Upload CSV…<input type="file" id="data-file" accept=".csv,.tsv,.txt,text/csv" hidden /></label>
+          <p class="hint" id="data-status" aria-live="polite"></p>
+        </section>
+
+        <section>
+          <h2>2. Chart</h2>
+          <div class="grid-2">
+            <label>Labels<select id="label-column"></select></label>
+            <label>Values<select id="value-column"></select></label>
+          </div>
+          <div class="grid-2">
+            <label>Sort
+              <select id="sort">
+                <option value="none">Data order</option>
+                <option value="descending">Largest first</option>
+                <option value="ascending">Smallest first</option>
+              </select>
+            </label>
+            <label>Colors<select id="palette"></select></label>
+          </div>
+          <div class="grid-2">
+            <label>Axis starts at<input id="axis-min" type="number" step="any" placeholder="Auto" /></label>
+            <label>Axis ends at<input id="axis-max" type="number" step="any" placeholder="Auto" /></label>
+          </div>
+          <label class="check"><input type="checkbox" id="show-values" /> Show values on bars</label>
+          <fieldset>
+            <legend>Highlight bars <span class="hint">(others turn gray)</span></legend>
+            <div id="highlight-list" class="chip-list"></div>
+          </fieldset>
+        </section>
+
+        <section>
+          <h2>3. Numbers</h2>
+          <div class="grid-2">
+            <label>Style
+              <select id="num-style">
+                <option value="number">Number</option>
+                <option value="percent">Percent</option>
+                <option value="currency">Dollars</option>
+              </select>
+            </label>
+            <label>Decimals<input id="num-decimals" type="number" min="0" max="4" step="1" /></label>
+          </div>
+          <label class="check" id="fraction-row"><input type="checkbox" id="num-fraction" /> Values are fractions (0.25 = 25%)</label>
+          <div class="grid-2">
+            <label>Before each number<input id="num-prefix" type="text" /></label>
+            <label>After each number<input id="num-suffix" type="text" /></label>
+          </div>
+        </section>
+
+        <section>
+          <h2>4. Words</h2>
+          <label>Kicker<input id="text-kicker" type="text" /></label>
+          <label>Headline<input id="text-headline" type="text" /></label>
+          <label>Chatter<textarea id="text-chatter" rows="2"></textarea></label>
+          <label>Label above chart<input id="text-chartLabel" type="text" /></label>
+          <label>Notes<textarea id="text-notes" rows="2"></textarea></label>
+          <label>Source<input id="text-source" type="text" /></label>
+          <label>Credit<input id="text-credit" type="text" /></label>
+          <label>Screen reader description<textarea id="text-altText" rows="2"></textarea></label>
+          <label>File name (slug)<input id="slug" type="text" pattern="[a-z0-9-]*" /></label>
+          <label class="check"><input type="checkbox" id="data-download" /> Include “Get the data” link</label>
+        </section>
+      </form>
+
+      <section class="preview" aria-label="Preview">
+        <div class="preview-bar" role="group" aria-label="Preview width">
+          <button type="button" data-width="360">Phone · 360</button>
+          <button type="button" data-width="600" aria-pressed="true">Tablet · 600</button>
+          <button type="button" data-width="860">Desktop · 860</button>
+        </div>
+        <div class="preview-stage">
+          <div id="preview" class="preview-frame"></div>
+        </div>
+        <p class="hint">Engine version <span id="engine-version"></span></p>
+      </section>
+    </main>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
