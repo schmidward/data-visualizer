@@ -197,25 +197,42 @@ input("open-file").addEventListener("change", async (event) => {
   try {
     parsed = JSON.parse(await file.text());
   } catch {
-    alert("That file isn't valid JSON.");
+    showMessage("That file isn't valid JSON.");
     return;
   }
   const problems = validateSpec(parsed);
   if (problems.length) {
-    alert(`Couldn't open this graphic:\n${problems.join("\n")}`);
+    showMessage(`Couldn't open this graphic. ${problems.join(" ")}`);
     return;
   }
+  showMessage("");
   spec = { ...createSpec(), ...(parsed as GraphicSpec) };
   fillForm();
   draw();
 });
 
+const newConfirm = $("new-confirm");
 $("new-graphic").addEventListener("click", () => {
-  if (!confirm("Start a new graphic? Unsaved changes will be lost.")) return;
+  newConfirm.hidden = false;
+  $("new-graphic").hidden = true;
+});
+$("new-no").addEventListener("click", () => {
+  newConfirm.hidden = true;
+  $("new-graphic").hidden = false;
+});
+$("new-yes").addEventListener("click", () => {
+  newConfirm.hidden = true;
+  $("new-graphic").hidden = false;
   spec = createSpec();
   fillForm();
   draw();
 });
+
+function showMessage(text: string): void {
+  const box = $("app-message");
+  box.textContent = text;
+  box.hidden = !text;
+}
 
 // --- Draft autosave ---------------------------------------------------------
 

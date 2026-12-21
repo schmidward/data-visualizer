@@ -14,13 +14,20 @@
   </head>
   <body>
     <header class="app-bar">
-      <h1>Data Visualizer</h1>
+      <h1>Data Visualizer <a class="app-link" href="./gallery.html">Gallery</a></h1>
       <div class="app-actions">
+        <span id="new-confirm" class="inline-confirm" hidden>
+          Discard this graphic?
+          <button type="button" id="new-yes">Discard</button>
+          <button type="button" id="new-no">Keep</button>
+        </span>
         <button type="button" id="new-graphic">New</button>
         <label class="button">Open…<input type="file" id="open-file" accept=".json,application/json" hidden /></label>
         <button type="button" id="save-file" class="primary">Save</button>
       </div>
     </header>
+
+    <p id="app-message" class="app-message" role="alert" hidden></p>
 
     <main class="workspace">
       <form class="panel" id="settings" autocomplete="off">
