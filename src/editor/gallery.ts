@@ -67,8 +67,11 @@ const monthly = "Month,Rent,Wages\n2023-01,100,100\n2023-04,101.2,100.6\n2023-07
 const neg = "Measure,Change\nRents,12.4\nHome prices,6.1\nWages,3.2\nVacancy rate,-1.8\nNew permits,-7.5";
 const long = "District,Share\nRiverview Gardens School District,0.81\nNormandy Schools Collaborative,0.74\nSpecial School District of St. Louis County,0.42\nClayton,0.18";
 const made = "Made-up numbers for testing";
+const areas = "Neighborhood,Residents\nDowntown West,8420\nCentral West End,15900\nTower Grove South,15100\nCarondelet,8900\nBevo Mill,12100\nDutchtown,15400\nSoulard,5900\nThe Hill,2600\nNorth Riverfront,150\nBenton Park West,4100";
 
 section("edges", [
+  ["Angled column labels · 360", 360, table(areas, { type: "column", text: { headline: "Crowded labels tilt (made-up example)", source: made } })],
+  ["Angled column labels · 600", 600, table(areas, { type: "column", text: { headline: "Crowded labels tilt (made-up example)", source: made } })],
   ["Grouped bars, two series · 600", 600, table(survey, { text: { headline: "Grouped bars (made-up example)", source: made }, format: { style: "percent", decimals: 0 } }, ["2022", "2024"])],
   ["Stacked columns with a negative · 600", 600, (() => { const s = table(sources, { type: "column", text: { headline: "Stacked columns (made-up example)", source: made }, format: { style: "number", decimals: 0, prefix: "$", suffix: "M" } }, ["Sales tax", "Property tax", "Earnings tax", "Other"]); return { ...s, bars: { ...s.bars, mode: "stacked" as const } }; })()],
   ["Stacked bars · 360", 360, (() => { const s = table(sources, { text: { headline: "Stacked bars (made-up example)", source: made } }, ["Sales tax", "Property tax", "Earnings tax", "Other"]); return { ...s, bars: { ...s.bars, mode: "stacked" as const } }; })()],

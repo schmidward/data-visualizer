@@ -12,6 +12,17 @@ import { columnPath, sortRows, stackRow } from "./shared";
 
 const LABEL_LINE = 15;
 const MAX_LABEL_LINES = 3;
+/** Degrees that crowded column labels tilt. */
+const ANGLE = 40;
+const MAX_ANGLED_WIDTH = 150;
+
+/** Shorten text with an ellipsis so it fits in a width. */
+function truncate(label: string, room: number, size: number, font: string): string {
+  if (textWidth(label, size, font) <= room) return label;
+  let cut = label;
+  while (cut.length > 1 && textWidth(`${cut}…`, size, font) > room) cut = cut.slice(0, -1);
+  return `${cut.trimEnd()}…`;
+}
 const TOP_SPACE = 20;
 const AXIS_GAP = 8;
 
@@ -19,7 +30,7 @@ const AXIS_GAP = 8;
  * Vertical column chart. One value column draws simple columns with optional
  * highlights; two or more draw grouped or stacked columns with a color key.
  * Category labels wrap under each column; when columns are too thin for their
- * labels, only every few labels are printed.
+ * labels, labels tilt 40 degrees instead.
  */
 export function renderColumn(container: HTMLElement, spec: GraphicSpec, width: number, theme: Theme): void {
   const { categoryColumn: catCol, valueColumns: series, bars: opts } = spec;
@@ -69,12 +80,22 @@ export function renderColumn(container: HTMLElement, spec: GraphicSpec, width: n
   const band = x.bandwidth();
   const inner = grouped ? scaleBand<string>().domain(series).range([0, band]).paddingInner(0.08) : null;
 
-  // Category labels: wrap to the column width; thin them out if even one word won't fit.
+  // Category labels: wrap under each column when every word fits; otherwise
+  // angle every label up from the bottom of its column so none are dropped.
   const labelRoom = x.step() - 4;
   const widestWord = d3max(labels.flatMap((l) => l.split(/\s+/)), (w) => textWidth(w, labelSize, font)) ?? 0;
-  const every = Math.max(1, Math.ceil(widestWord / Math.max(labelRoom, 1)));
-  const labelLines = labels.map((l, i) => (i % every === 0 ? wrapLines(l, labelRoom * every, labelSize, font).slice(0, MAX_LABEL_LINES) : []));
-  const labelBlock = (d3max(labelLines, (l) => l.length) ?? 1) * LABEL_LINE + 8;
+  const angled = widestWord > labelRoom;
+  const cos = Math.cos((ANGLE * Math.PI) / 180);
+  const sin = Math.sin((ANGLE * Math.PI) / 180);
+  const labelLines = labels.map((l, i) => {
+    if (!angled) return wrapLines(l, labelRoom, labelSize, font).slice(0, MAX_LABEL_LINES);
+    // Keep the label inside the graphic on the left.
+    const center = plotLeft + (x(String(i)) ?? 0) + band / 2;
+    return [truncate(l, Math.min(MAX_ANGLED_WIDTH, (center + 14) / cos), labelSize, font)];
+  });
+  const labelBlock = angled
+    ? Math.ceil((d3max(labelLines, (l) => textWidth(l[0], labelSize, font)) ?? 0) * sin + labelSize * cos) + 14
+    : (d3max(labelLines, (l) => l.length) ?? 1) * LABEL_LINE + 8;
 
   const colors = paletteColors(theme, spec.palette);
   const highlight = new Map(opts.highlight.map((h) => [h.label, h.color]));
@@ -91,11 +112,17 @@ export function renderColumn(container: HTMLElement, spec: GraphicSpec, width: n
     .attr("width", width)
     .attr("height", totalHeight)
     .attr("viewBox", `0 0 ${width} ${totalHeight}`)
-    .attr("aria-hidden", spec.text.altText ? "true" : null);
+    .attr("aria-hidden", spec.text.altText ? "true" : null)
+    .style("overflow", "visible");
   const plot = svg.append("g").attr("transform", `translate(${plotLeft},${TOP_SPACE})`);
   drawYAxis(plot, y, { width: plotWidth, format: spec.format, theme, tickCount, fontFamily: font, labelGap: AXIS_GAP });
 
   const hidden = new Set(opts.hideValues);
+  // Values print on every column or none, so a few never appear alone.
+  const valueRoom = (inner ? inner.bandwidth() : band) + 6;
+  const valuesFit = rows.every((r) =>
+    (stacked ? [stackRow(r, series).total] : series.map((c) => numberOf(r, c) ?? 0)).every((v) => textWidth(fmt(v), valueSize, font, 600) <= valueRoom),
+  );
   const tooltip = spec.tooltips === false ? null : createTooltip(container);
 
   const group = plot
@@ -121,10 +148,10 @@ export function renderColumn(container: HTMLElement, spec: GraphicSpec, width: n
   group.each(function (d) {
     const g = select(this);
     const left = x(String(d.i)) ?? 0;
-    const showValue = opts.showValues && !hidden.has(d.label);
-    const value = (v: number, cx: number, top: number, bottom: number, room: number) => {
+    const showValue = valuesFit && opts.showValues && !hidden.has(d.label);
+    const value = (v: number, cx: number, top: number, bottom: number, _room: number) => {
       const text = fmt(v);
-      if (!showValue || textWidth(text, valueSize, font, 600) > room + 6) return;
+      if (!showValue) return;
       g.append("text")
         .attr("class", "dv-value")
         .attr("x", cx)
@@ -174,18 +201,27 @@ export function renderColumn(container: HTMLElement, spec: GraphicSpec, width: n
   // Category labels under the axis.
   const labelGroup = plot.append("g").attr("class", "dv-x-labels").attr("aria-hidden", "true");
   rows.forEach((_, i) => {
-    if (!labelLines[i].length) return;
+    const cx = (x(String(i)) ?? 0) + band / 2;
     const text = labelGroup
       .append("text")
-      .attr("text-anchor", "middle")
+      .attr("text-anchor", angled ? "end" : "middle")
       .attr("font-family", font)
       .attr("font-size", labelSize)
       .attr("fill", theme.colors.text)
       .attr("font-weight", !multi && highlight.has(labels[i]) ? 600 : 400);
+    if (angled) {
+      const ty = plotHeight + 8;
+      text
+        .attr("transform", `translate(${cx + labelSize * 0.35},${ty}) rotate(${-ANGLE})`)
+        .attr("dy", "0.71em")
+        .text(labelLines[i][0]);
+      if (labelLines[i][0] !== labels[i]) text.append("title").text(labels[i]);
+      return;
+    }
     labelLines[i].forEach((line, j) => {
       text
         .append("tspan")
-        .attr("x", (x(String(i)) ?? 0) + band / 2)
+        .attr("x", cx)
         .attr("y", plotHeight + 6 + (j + 1) * LABEL_LINE - 3)
         .text(line);
     });

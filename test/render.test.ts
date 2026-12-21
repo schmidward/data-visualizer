@@ -77,8 +77,8 @@ describe("bar helpers", () => {
     const spec = sample();
     expect(sortRows(spec.data, ["Pop"], "descending").map((r) => r.City)).toEqual(["B", "D", "A", "C"]);
   });
-  it("rounds only the data end", () => {
-    expect(barPath(0, 100, 0, 20, true)).toMatch(/^M0,0H96Q100,0/);
+  it("draws square bars", () => {
+    expect(barPath(0, 100, 0, 20, true)).toBe("M0,0H100V20H0Z");
     expect(barPath(10, 10, 0, 20, true)).toBe("");
   });
 });
@@ -200,6 +200,17 @@ describe("column chart", () => {
   });
 });
 
+describe("column labels", () => {
+  it("angles every label when they don't fit flat", () => {
+    const el = document.createElement("div");
+    const { columns, rows } = parseTable("Area,Pop\nNorth County,1\nSouth County,2\nWest County,3\nCentral Corridor,4\nDowntown West,5\nNorth Riverfront,6\nCarondelet Park,7\nTower Grove South,8");
+    render(el, withData(createSpec({ type: "column" }), columns, rows), { width: 360 });
+    const labels = [...el.querySelectorAll(".dv-x-labels text")];
+    expect(labels).toHaveLength(8);
+    expect(labels[0].getAttribute("transform")).toContain("rotate(-40)");
+  });
+});
+
 describe("line chart", () => {
   const line = (width: number) => {
     const el = document.createElement("div");
@@ -234,8 +245,8 @@ describe("shared helpers", () => {
     expect(segments.find((s) => s.series === "c")).toMatchObject({ start: 5, end: 7 });
     expect(segments.find((s) => s.series === "b")).toMatchObject({ start: 0, end: -3 });
   });
-  it("rounds only the top of a positive column", () => {
-    expect(columnPath(0, 20, 100, 40, true)).toMatch(/^M0,100V44Q0,40/);
+  it("draws square columns", () => {
+    expect(columnPath(0, 20, 100, 40, true)).toBe("M0,40H20V100H0Z");
     expect(columnPath(0, 20, 50, 50, true)).toBe("");
   });
 });
