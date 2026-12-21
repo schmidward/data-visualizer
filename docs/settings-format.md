@@ -4,13 +4,13 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 
 ```json
 {
-  "engineVersion": "0.2.0",
+  "engineVersion": "0.3.0",
   "slug": "mo-largest-cities",
   "type": "bar",
   "text": {
     "kicker": "Sample graphic",
     "headline": "Kansas City has nearly 70% more residents than St. Louis",
-    "chatter": "Population of Missouri's 10 largest cities in the 2020 census.",
+    "description": "Population of Missouri's 10 largest cities in the 2020 census.",
     "chartLabel": "Residents",
     "notes": "Optional note.",
     "source": "U.S. Census Bureau, 2020 Census",
@@ -31,6 +31,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
     "sort": "descending",
     "highlight": [{ "label": "Kansas City", "color": 0 }, { "label": "St. Louis", "color": 1 }],
     "showValues": true,
+    "hideValues": [],
     "min": null,
     "max": null
   },
@@ -57,6 +58,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | `bar.sort` | `"none"` (data order), `"descending"` or `"ascending"`. |
 | `bar.highlight` | Bars to color, each with its palette slot (`0` = first color). Different bars can use different colors. Other bars turn gray. Empty means every bar uses the first color. Files from engine 0.1, which stored a plain list of labels, are upgraded automatically. |
 | `bar.showValues` | Print each value at the end of its bar. |
+| `bar.hideValues` | Labels of bars whose value is hidden while `showValues` is on, for showing values on only some bars. |
 | `bar.min`, `bar.max` | Fix the axis range; `null` fits the data (always including zero). |
 | `dataDownload` | Add a "Get the data" CSV link under the chart. |
 

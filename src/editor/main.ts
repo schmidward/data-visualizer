@@ -25,7 +25,7 @@ const dataStatus = $<HTMLParagraphElement>("data-status");
 const labelSelect = input<HTMLSelectElement>("label-column");
 const valueSelect = input<HTMLSelectElement>("value-column");
 const highlightList = $<HTMLDivElement>("highlight-list");
-const TEXT_FIELDS: (keyof GraphicText)[] = ["kicker", "headline", "chatter", "chartLabel", "notes", "source", "sourceUrl", "credit", "altText"];
+const TEXT_FIELDS: (keyof GraphicText)[] = ["kicker", "headline", "description", "chartLabel", "notes", "source", "sourceUrl", "credit", "altText"];
 
 let spec: GraphicSpec = loadDraft() ?? starterSpec();
 let previewWidth = 600;
@@ -85,6 +85,7 @@ function fillHighlights(): void {
   const labels = [...new Set(spec.data.map((r) => String(r[spec.bar.labelColumn] ?? "")))].filter(Boolean);
   const colors = defaultTheme.palettes[spec.palette]?.colors ?? Object.values(defaultTheme.palettes)[0].colors;
   const current = new Map(spec.bar.highlight.map((h) => [h.label, h.color]));
+  const hidden = new Set(spec.bar.hideValues);
   highlightList.replaceChildren(
     ...labels.map((label, row) => {
       const line = document.createElement("div");
@@ -107,10 +108,23 @@ function fillHighlights(): void {
         if (slot >= 0) radio.style.setProperty("--swatch", colors[slot]);
         swatches.append(radio);
       }
-      line.append(name, swatches);
+      const valueToggle = document.createElement("input");
+      valueToggle.type = "checkbox";
+      valueToggle.className = "hl-value";
+      valueToggle.checked = !hidden.has(label);
+      valueToggle.disabled = !spec.bar.showValues;
+      valueToggle.setAttribute("aria-label", `Show value for ${label}`);
+      valueToggle.title = "Show this bar's value";
+      line.append(name, valueToggle, swatches);
       return line;
     }),
   );
+}
+
+function readHiddenValues(): string[] {
+  return [...highlightList.querySelectorAll<HTMLDivElement>(".hl-row")]
+    .filter((line) => !line.querySelector<HTMLInputElement>(".hl-value")?.checked)
+    .map((line) => line.dataset.label ?? "");
 }
 
 function readHighlights(): GraphicSpec["bar"]["highlight"] {
@@ -155,6 +169,7 @@ function readForm(): void {
       min: num("axis-min"),
       max: num("axis-max"),
       highlight: readHighlights(),
+      hideValues: readHiddenValues(),
     },
   };
 }
@@ -188,7 +203,8 @@ dataInput.addEventListener("input", () => {
 $("settings").addEventListener("input", (event) => {
   if (event.target === dataInput) return;
   readForm();
-  if (event.target === labelSelect || (event.target as HTMLElement).id === "palette") fillHighlights();
+  const id = (event.target as HTMLElement).id;
+  if (event.target === labelSelect || id === "palette" || id === "show-values") fillHighlights();
   updateFractionRow();
   draw();
 });

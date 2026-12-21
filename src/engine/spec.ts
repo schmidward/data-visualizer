@@ -13,7 +13,7 @@ export function createSpec(partial: Partial<GraphicSpec> = {}): GraphicSpec {
     columns: [],
     format: { style: "number", decimals: 0 },
     palette: "harbor",
-    bar: { labelColumn: "", valueColumn: "", sort: "none", highlight: [], showValues: true, min: null, max: null },
+    bar: { labelColumn: "", valueColumn: "", sort: "none", highlight: [], showValues: true, hideValues: [], min: null, max: null },
     dataDownload: true,
     ...partial,
   };
@@ -34,6 +34,7 @@ export function withData(spec: GraphicSpec, columns: string[], rows: Row[]): Gra
       labelColumn,
       valueColumn: keep(spec.bar.valueColumn, nums, nums[0] ?? ""),
       highlight: spec.bar.highlight.filter((h) => rows.some((r) => String(r[labelColumn]) === h.label)),
+      hideValues: (spec.bar.hideValues ?? []).filter((h) => rows.some((r) => String(r[labelColumn]) === h)),
     },
   };
 }
@@ -41,11 +42,15 @@ export function withData(spec: GraphicSpec, columns: string[], rows: Row[]): Gra
 /**
  * Bring a spec saved by an older engine up to the current format.
  * 0.1: highlight was a list of labels, all drawn in the first color.
+ * 0.2: no per-bar value hiding (hideValues); the description was called "chatter".
  */
 export function upgradeSpec(spec: GraphicSpec): GraphicSpec {
   const raw = (spec.bar?.highlight ?? []) as unknown[];
   const highlight: Highlight[] = raw.map((h) => (typeof h === "string" ? { label: h, color: 0 } : (h as Highlight)));
-  return { ...spec, bar: { ...spec.bar, highlight } };
+  const text = { ...spec.text } as GraphicSpec["text"] & { chatter?: string };
+  if (text.chatter && !text.description) text.description = text.chatter;
+  delete text.chatter;
+  return { ...spec, text, bar: { ...spec.bar, highlight, hideValues: spec.bar?.hideValues ?? [] } };
 }
 
 /** Check a spec loaded from a file before rendering it. Returns problems in plain words. */

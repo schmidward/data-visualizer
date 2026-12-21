@@ -12,7 +12,7 @@ export function figureCSS(theme: Theme): string {
 .dv-header { margin: 0 0 14px; }
 .dv-kicker { margin: 0 0 6px; font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: ${c.textMuted}; }
 .dv-headline { margin: 0; font-family: ${theme.fonts.serif}; font-size: 24px; line-height: 1.2; font-weight: 700; }
-.dv-chatter { margin: 6px 0 0; font-size: 16px; line-height: 1.4; }
+.dv-description { margin: 6px 0 0; font-size: 16px; line-height: 1.4; }
 .dv-chart-label { margin: 0 0 2px; font-size: 13px; font-weight: 600; color: ${c.textMuted}; }
 .dv-chart { position: relative; }
 .dv-svg { display: block; overflow: visible; }
@@ -28,6 +28,6 @@ export function figureCSS(theme: Theme): string {
 .dv-tooltip { position: absolute; z-index: 2; pointer-events: none; padding: 6px 10px; border-radius: 6px; background: ${c.surface}; border: 1px solid ${c.grid}; box-shadow: 0 2px 8px rgba(0,0,0,0.12); font-size: 13px; line-height: 1.3; white-space: nowrap; }
 .dv-tooltip-label { color: ${c.textMuted}; }
 .dv-tooltip-value { font-weight: 700; font-size: 15px; }
-@media (max-width: 480px) { .dv-headline { font-size: 20px; } .dv-chatter { font-size: 15px; } }
+@media (max-width: 480px) { .dv-headline { font-size: 20px; } .dv-description { font-size: 15px; } }
 `;
 }

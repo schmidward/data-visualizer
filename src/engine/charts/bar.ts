@@ -54,10 +54,13 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
 
   const values = rows.map((r) => r[valueColumn] as number);
   const fmt = (v: number) => formatNumber(v, spec.format);
-  const valueWidth = spec.bar.showValues ? (d3max(values, (v) => textWidth(fmt(v), valueSize, font, 600)) ?? 0) + VALUE_GAP : 0;
-  const negWidth = spec.bar.showValues && values.some((v) => v < 0) ? valueWidth : 0;
+  const hidden = new Set(spec.bar.hideValues ?? []);
+  const labelOf = (r: Row) => (r[labelColumn] === null ? "" : String(r[labelColumn]));
+  const shownValues = spec.bar.showValues ? rows.filter((r) => !hidden.has(labelOf(r))).map((r) => r[valueColumn] as number) : [];
+  const valueWidth = shownValues.length ? (d3max(shownValues, (v) => textWidth(fmt(v), valueSize, font, 600)) ?? 0) + VALUE_GAP : 0;
+  const negWidth = shownValues.some((v) => v < 0) ? valueWidth : 0;
 
-  const labels = rows.map((r) => (r[labelColumn] === null ? "" : String(r[labelColumn])));
+  const labels = rows.map(labelOf);
   const longest = d3max(labels, (l) => textWidth(l, labelSize, font)) ?? 0;
   // Labels always sit left of the bars. Long ones wrap onto extra lines.
   const labelWidth = Math.min(longest, width * (narrow ? 0.4 : 0.36));
@@ -116,7 +119,10 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
     .attr("tabindex", 0)
     .attr("aria-label", (d) => `${d.label}: ${fmt(d.value)}`)
     .on("pointerenter focus", function (_event, d) {
-      tooltip.show(this as Element, { label: d.label, value: fmt(d.value) });
+      // Anchor beside the value label when it's shown, otherwise beside the bar end.
+      const node = this as SVGGElement;
+      const anchor = node.querySelector(".dv-value") ?? node.querySelector("path") ?? node;
+      tooltip.show(anchor, { label: d.label, value: fmt(d.value) });
     })
     .on("pointerleave blur", () => tooltip.hide());
 
@@ -153,6 +159,7 @@ export function renderBar(container: HTMLElement, spec: GraphicSpec, width: numb
 
   if (spec.bar.showValues) {
     group
+      .filter((d) => !hidden.has(d.label))
       .append("text")
       .attr("class", "dv-value")
       .attr("font-family", font)

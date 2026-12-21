@@ -16,7 +16,7 @@ Blue Springs,58603`;
 export const SAMPLE_TEXT: GraphicText = {
   kicker: "Sample graphic",
   headline: "Kansas City has nearly 70% more residents than St. Louis",
-  chatter: "Population of Missouri's 10 largest cities in the 2020 census.",
+  description: "Population of Missouri's 10 largest cities in the 2020 census.",
   source: "U.S. Census Bureau, 2020 Census",
   sourceUrl: "https://data.census.gov",
   credit: "Your Name",

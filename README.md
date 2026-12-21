@@ -8,7 +8,7 @@ There is no server to run, no sign-in, and no cloud account to configure.
 
 ## How it works
 
-- **One shared engine** (`src/engine`) draws every graphic. It takes data, settings and a width, and returns a finished figure: headline, chatter, chart, notes, source, credit and a "Get the data" link.
+- **One shared engine** (`src/engine`) draws every graphic. It takes data, settings and a width, and returns a finished figure: headline, description, chart, notes, source, credit and a "Get the data" link.
 - **A graphic is a settings file**, not a copy of chart code. Save it as JSON, reopen it later, and it renders the same way. See [docs/settings-format.md](docs/settings-format.md).
 - **Each graphic records the engine version** it was made with, so engine updates never change a graphic that's already published.
 - **The editor** (`src/editor`) is a web page that builds the settings file for you.

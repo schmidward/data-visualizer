@@ -112,3 +112,25 @@ describe("source link", () => {
     expect(el.querySelector(".dv-source")?.textContent).toBe("Source: Census");
   });
 });
+
+describe("per-bar values", () => {
+  it("hides the value only on listed bars", () => {
+    const el = document.createElement("div");
+    const spec = sample();
+    render(el, { ...spec, bar: { ...spec.bar, hideValues: ["A", "C"] } }, { width: 600 });
+    const values = [...el.querySelectorAll(".dv-value")].map((t) => t.textContent);
+    expect(values).toEqual(["30", "20"]);
+  });
+  it("upgrades 0.2 files with no hideValues", () => {
+    const spec = sample();
+    const { hideValues: _drop, ...bar } = spec.bar;
+    expect(upgradeSpec({ ...spec, bar: bar as typeof spec.bar }).bar.hideValues).toEqual([]);
+  });
+});
+
+describe("description", () => {
+  it("renames 0.2 chatter to description", () => {
+    const spec = { ...sample(), text: { chatter: "Old intro" } as never };
+    expect(upgradeSpec(spec).text).toEqual({ description: "Old intro" });
+  });
+});

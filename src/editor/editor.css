@@ -53,3 +53,10 @@ legend { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 
 .hl-none::after { content: ""; position: absolute; left: 3px; right: 3px; top: 7px; height: 2px; background: #9a9aa0; transform: rotate(-45deg); }
 .hl-swatch:checked { box-shadow: 0 0 0 2px var(--ink); }
 .hl-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hl-row .hl-name { flex: 1; }
+.hl-value { appearance: none; flex: none; margin: 0; width: 34px; height: 20px; border: 1px solid var(--line); border-radius: 4px; background: #fff; cursor: pointer; position: relative; }
+.hl-value::after { content: "123"; position: absolute; inset: 0; display: grid; place-items: center; font-size: 11px; font-weight: 600; color: #9a9aa0; text-decoration: line-through; }
+.hl-value:checked { background: var(--ink); border-color: var(--ink); }
+.hl-value:checked::after { color: #fff; text-decoration: none; }
+.hl-value:disabled { opacity: 0.4; cursor: default; }
+.hl-value:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

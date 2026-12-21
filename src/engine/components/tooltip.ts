@@ -3,7 +3,8 @@
  * keyboard focus, so readers without a mouse get the same information.
  */
 export interface Tooltip {
-  show(target: Element, lines: { label: string; value: string }): void;
+  /** Show beside `anchor`: `gap` px past its right edge, or to its left when there's no room. */
+  show(anchor: Element, lines: { label: string; value: string }, gap?: number): void;
   hide(): void;
 }
 
@@ -21,13 +22,15 @@ export function createTooltip(container: HTMLElement): Tooltip {
   container.append(tip);
 
   return {
-    show(target, lines) {
+    show(anchor, lines, gap = 22) {
       title.textContent = lines.label;
       value.textContent = lines.value;
       tip.hidden = false;
       const box = container.getBoundingClientRect();
-      const mark = target.getBoundingClientRect();
-      const left = Math.min(Math.max(mark.right - box.left + 8, 0), box.width - tip.offsetWidth);
+      const mark = anchor.getBoundingClientRect();
+      const right = mark.right - box.left + gap;
+      const fitsRight = right + tip.offsetWidth <= box.width;
+      const left = fitsRight ? right : Math.max(mark.left - box.left - gap - tip.offsetWidth, 0);
       tip.style.left = `${left}px`;
       tip.style.top = `${mark.top - box.top + mark.height / 2 - tip.offsetHeight / 2}px`;
     },

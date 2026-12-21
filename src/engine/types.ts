@@ -34,7 +34,7 @@ export interface GraphicText {
   kicker?: string;
   headline?: string;
   /** One- or two-sentence intro under the headline. */
-  chatter?: string;
+  description?: string;
   /** Short label directly above the chart, e.g. "Percent of voters". */
   chartLabel?: string;
   notes?: string;
@@ -60,6 +60,8 @@ export interface BarOptions {
   highlight: Highlight[];
   /** Show the value at the end of each bar. */
   showValues: boolean;
+  /** Labels of bars whose value is hidden even when showValues is on. */
+  hideValues: string[];
   /** Fix the axis start; null = 0 or the data minimum if negative. */
   min: number | null;
   /** Fix the axis end; null = fit the data. */
