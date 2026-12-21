@@ -45,7 +45,7 @@ export function buildFrame(text: GraphicText, opts: { dataHref?: string; dataFil
   }
   const credits = el("p", "dv-credits");
   if (text.source) credits.append(el("span", "dv-source", `Source: ${text.source}`));
-  if (text.credit) credits.append(el("span", "dv-credit", `Graphic: ${text.credit}`));
+  if (text.credit) credits.append(el("span", "dv-credit", `Credit: ${text.credit}`));
   if (opts.dataHref) {
     const link = el("a", "dv-data-link", "Get the data");
     link.href = opts.dataHref;

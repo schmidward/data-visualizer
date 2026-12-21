@@ -80,3 +80,12 @@ describe("bar helpers", () => {
     expect(barPath(10, 10, 0, 20, true)).toBe("");
   });
 });
+
+describe("frame", () => {
+  it("labels the credit line Credit:", () => {
+    const el = document.createElement("div");
+    const { columns, rows } = parseTable("a,b\nx,1");
+    render(el, withData(createSpec({ text: { credit: "Jane Doe" } }), columns, rows), { width: 600 });
+    expect(el.querySelector(".dv-credit")?.textContent).toBe("Credit: Jane Doe");
+  });
+});
