@@ -28,6 +28,15 @@ export function figureCSS(theme: Theme): string {
 .dv-tooltip { position: absolute; z-index: 2; pointer-events: none; padding: 6px 10px; border-radius: 6px; background: ${c.surface}; border: 1px solid ${c.grid}; box-shadow: 0 2px 8px rgba(0,0,0,0.12); font-size: 13px; line-height: 1.3; white-space: nowrap; }
 .dv-tooltip-label { color: ${c.textMuted}; }
 .dv-tooltip-value { font-weight: 700; font-size: 15px; }
+.dv-tooltip-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.dv-tooltip-row strong { margin-left: auto; padding-left: 12px; }
+.dv-tooltip-key { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.dv-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 10px; padding: 0; list-style: none; font-size: 13px; }
+.dv-legend li { display: inline-flex; align-items: center; gap: 6px; }
+.dv-legend-box { width: 12px; height: 12px; border-radius: 2px; }
+.dv-legend-line { width: 16px; height: 3px; border-radius: 2px; }
+.dv-overlay { outline: none; cursor: crosshair; }
+.dv-overlay:focus-visible { stroke: ${c.text}; stroke-width: 1; }
 @media (max-width: 480px) { .dv-headline { font-size: 20px; } .dv-description { font-size: 15px; } }
 `;
 }

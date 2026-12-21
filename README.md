@@ -4,7 +4,7 @@ A browser-based tool for making responsive, embeddable SVG charts and maps in ne
 
 There is no server to run, no sign-in, and no cloud account to configure.
 
-> **Status:** Phase 1 (foundation). Bar charts work end to end in the editor. Export, more chart types and maps come in later phases.
+> **Status:** Phase 2. Bar, column and line charts work end to end in the editor, with one or more series (grouped or stacked bars and columns, line notes). Maps and export come in later phases.
 
 ## How it works
 
@@ -32,8 +32,12 @@ src/engine/          the chart engine (no editor code)
   data.ts            CSV/TSV parsing and type conversion
   format.ts          AP-style numbers and dates
   theme.ts           fonts, colors, palettes (swap these for your own look)
-  charts/bar.ts      horizontal bar chart
-  components/        frame, axis, tooltip, text measurement
+  charts/bar.ts      horizontal bar chart (single, grouped, stacked)
+  charts/column.ts   vertical column chart (single, grouped, stacked)
+  charts/line.ts     line chart with dates, end labels and notes
+  charts/shared.ts   sorting, stacking and rounded-bar shapes
+  xvalues.ts         reading x values (years, dates, labels) for lines
+  components/        frame, axes, color key, tooltip, text measurement
 src/editor/          the editor and a gallery page for checking designs
 test/                unit tests
 docs/                settings format and design notes

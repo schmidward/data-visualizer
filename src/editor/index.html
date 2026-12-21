@@ -17,9 +17,12 @@
       <h1>Data Visualizer <a class="app-link" href="./gallery.html">Gallery</a></h1>
       <div class="app-actions">
         <span id="new-confirm" class="inline-confirm" hidden>
-          Discard this graphic?
-          <button type="button" id="new-yes">Discard</button>
-          <button type="button" id="new-no">Keep</button>
+          Replace this graphic with:
+          <button type="button" data-sample="blank">Blank</button>
+          <button type="button" data-sample="bar">Bar sample</button>
+          <button type="button" data-sample="column">Column sample</button>
+          <button type="button" data-sample="line">Line sample</button>
+          <button type="button" id="new-no">Cancel</button>
         </span>
         <button type="button" id="new-graphic">New</button>
         <label class="button">Open…<input type="file" id="open-file" accept=".json,application/json" hidden /></label>
@@ -41,12 +44,24 @@
 
         <section>
           <h2>2. Chart</h2>
-          <div class="grid-2">
-            <label>Labels<select id="label-column"></select></label>
-            <label>Values<select id="value-column"></select></label>
+          <div class="segmented" role="radiogroup" aria-label="Chart type">
+            <label><input type="radio" name="chart-type" value="bar" /> Bar</label>
+            <label><input type="radio" name="chart-type" value="column" /> Column</label>
+            <label><input type="radio" name="chart-type" value="line" /> Line</label>
           </div>
+          <label><span id="category-label">Labels</span><select id="category-column"></select></label>
+          <fieldset>
+            <legend>Values <span class="hint">(pick one or more; each becomes a color)</span></legend>
+            <div id="series-list" class="chip-list"></div>
+          </fieldset>
+          <label data-show="bars multi">Show series
+            <select id="bars-mode">
+              <option value="grouped">Side by side</option>
+              <option value="stacked">Stacked</option>
+            </select>
+          </label>
           <div class="grid-2">
-            <label>Sort
+            <label data-show="bars">Sort
               <select id="sort">
                 <option value="none">Data order</option>
                 <option value="descending">Largest first</option>
@@ -60,15 +75,33 @@
             <label>Axis ends at<input id="axis-max" type="number" step="any" placeholder="Auto" /></label>
           </div>
           <label class="check"><input type="checkbox" id="tooltips" /> Show a tooltip on hover</label>
-          <label class="check"><input type="checkbox" id="show-values" /> Show values on bars</label>
-          <fieldset id="value-list">
-            <legend>Show the value on <span class="hint">(uncheck to hide one bar's value)</span></legend>
-            <div class="chip-list"></div>
-          </fieldset>
-          <fieldset>
-            <legend>Highlight bars <span class="hint">(pick a color; bars left on ∅ turn gray)</span></legend>
-            <div id="highlight-list" class="hl-list"></div>
-          </fieldset>
+
+          <div data-show="line">
+            <label>Name the lines
+              <select id="line-labels">
+                <option value="end">At the end of each line</option>
+                <option value="key">In a key above the chart</option>
+              </select>
+            </label>
+            <label class="check"><input type="checkbox" id="line-dots" /> Dot on every data point</label>
+            <fieldset>
+              <legend>Notes on the chart <span class="hint">(point at one value)</span></legend>
+              <div id="annotation-list" class="note-list"></div>
+              <button type="button" class="small" id="add-annotation">Add a note</button>
+            </fieldset>
+          </div>
+
+          <div data-show="bars">
+            <label class="check"><input type="checkbox" id="show-values" /> Show values on bars</label>
+            <fieldset id="value-list">
+              <legend>Show the value on <span class="hint">(uncheck to hide one bar's value)</span></legend>
+              <div class="chip-list"></div>
+            </fieldset>
+            <fieldset data-show="bars single">
+              <legend>Highlight bars <span class="hint">(pick a color; bars left on ∅ turn gray)</span></legend>
+              <div id="highlight-list" class="hl-list"></div>
+            </fieldset>
+          </div>
         </section>
 
         <section>

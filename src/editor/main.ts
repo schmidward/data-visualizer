@@ -3,189 +3,239 @@ import {
   createSpec,
   defaultTheme,
   numericColumns,
+  paletteColors,
   parseTable,
   render,
   toCSV,
   upgradeSpec,
   validateSpec,
   withData,
+  type ChartType,
   type GraphicSpec,
   type GraphicText,
 } from "../engine";
-import { SAMPLE_CSV, SAMPLE_TEXT } from "./sample";
+import { starterSpec } from "./sample";
 
 const STORAGE_KEY = "dv-editor-draft";
 
-const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const input = <T extends HTMLElement = HTMLInputElement>(id: string) => $<T>(id);
+const $ = <T extends HTMLElement = HTMLInputElement>(id: string) => document.getElementById(id) as T;
 
 const preview = $<HTMLDivElement>("preview");
-const dataInput = input<HTMLTextAreaElement>("data-input");
+const dataInput = $<HTMLTextAreaElement>("data-input");
 const dataStatus = $<HTMLParagraphElement>("data-status");
-const labelSelect = input<HTMLSelectElement>("label-column");
-const valueSelect = input<HTMLSelectElement>("value-column");
+const categorySelect = $<HTMLSelectElement>("category-column");
+const seriesList = $<HTMLDivElement>("series-list");
 const highlightList = $<HTMLDivElement>("highlight-list");
 const valueList = $<HTMLFieldSetElement>("value-list");
+const annotationList = $<HTMLDivElement>("annotation-list");
 const TEXT_FIELDS: (keyof GraphicText)[] = ["topline", "headline", "description", "chartLabel", "notes", "source", "sourceUrl", "credit", "altText"];
 
-let spec: GraphicSpec = loadDraft() ?? starterSpec();
+let spec: GraphicSpec = loadDraft() ?? starterSpec("bar");
 let previewWidth = 600;
 
 $("engine-version").textContent = ENGINE_VERSION;
-
 for (const [key, palette] of Object.entries(defaultTheme.palettes)) {
-  input<HTMLSelectElement>("palette").append(new Option(palette.label, key));
+  $<HTMLSelectElement>("palette").append(new Option(palette.label, key));
 }
 
-function starterSpec(): GraphicSpec {
-  const { columns, rows } = parseTable(SAMPLE_CSV);
-  return withData(
-    createSpec({ slug: "mo-largest-cities", text: { ...SAMPLE_TEXT }, bar: { ...createSpec().bar, sort: "descending", highlight: [{ label: "Kansas City", color: 0 }, { label: "St. Louis", color: 1 }] } }),
-    columns,
-    rows,
-  );
-}
+const isBars = () => spec.type === "bar" || spec.type === "column";
+const categories = () => [...new Set(spec.data.map((r) => String(r[spec.categoryColumn] ?? "")))].filter(Boolean);
+const colors = () => paletteColors(defaultTheme, spec.palette);
 
-/** Push the spec's values into the form. */
+// --- Spec → form ------------------------------------------------------------
+
 function fillForm(): void {
   dataInput.value = toCSV(spec.columns, spec.data);
-  fillColumnSelects();
-  input<HTMLSelectElement>("sort").value = spec.bar.sort;
-  input<HTMLSelectElement>("palette").value = spec.palette;
-  input("axis-min").value = spec.bar.min === null ? "" : String(spec.bar.min);
-  input("axis-max").value = spec.bar.max === null ? "" : String(spec.bar.max);
-  input("show-values").checked = spec.bar.showValues;
-  input<HTMLSelectElement>("num-style").value = spec.format.style;
-  input("num-decimals").value = String(spec.format.decimals);
-  input("num-fraction").checked = Boolean(spec.format.percentIsFraction);
-  input("num-prefix").value = spec.format.prefix ?? "";
-  input("num-suffix").value = spec.format.suffix ?? "";
-  for (const field of TEXT_FIELDS) input<HTMLInputElement | HTMLTextAreaElement>(`text-${field}`).value = spec.text[field] ?? "";
-  input("slug").value = spec.slug;
-  input("data-download").checked = spec.dataDownload;
-  input("tooltips").checked = spec.tooltips;
-  fillHighlights();
-  updateFractionRow();
+  document.querySelectorAll<HTMLInputElement>('input[name="chart-type"]').forEach((r) => (r.checked = r.value === spec.type));
+  $<HTMLSelectElement>("bars-mode").value = spec.bars.mode;
+  $<HTMLSelectElement>("sort").value = spec.bars.sort;
+  $<HTMLSelectElement>("palette").value = spec.palette;
+  const range = spec.type === "line" ? spec.line : spec.bars;
+  $("axis-min").value = range.min === null ? "" : String(range.min);
+  $("axis-max").value = range.max === null ? "" : String(range.max);
+  $("tooltips").checked = spec.tooltips;
+  $("show-values").checked = spec.bars.showValues;
+  $<HTMLSelectElement>("line-labels").value = spec.line.labels;
+  $("line-dots").checked = spec.line.dots;
+  $<HTMLSelectElement>("num-style").value = spec.format.style;
+  $("num-decimals").value = String(spec.format.decimals);
+  $("num-fraction").checked = Boolean(spec.format.percentIsFraction);
+  $("num-prefix").value = spec.format.prefix ?? "";
+  $("num-suffix").value = spec.format.suffix ?? "";
+  for (const field of TEXT_FIELDS) $<HTMLInputElement | HTMLTextAreaElement>(`text-${field}`).value = spec.text[field] ?? "";
+  $("slug").value = spec.slug;
+  $("data-download").checked = spec.dataDownload;
+  fillColumns();
+  fillPerCategory();
+  fillAnnotations();
+  updateVisibility();
 }
 
-function fillColumnSelects(): void {
+function fillColumns(): void {
   const nums = numericColumns(spec.columns, spec.data);
-  labelSelect.replaceChildren(...spec.columns.map((c) => new Option(c, c)));
-  valueSelect.replaceChildren(...nums.map((c) => new Option(c, c)));
-  labelSelect.value = spec.bar.labelColumn;
-  valueSelect.value = spec.bar.valueColumn;
+  categorySelect.replaceChildren(...spec.columns.map((c) => new Option(c, c)));
+  categorySelect.value = spec.categoryColumn;
+  const palette = colors();
+  const options = nums.filter((c) => c !== spec.categoryColumn);
+  seriesList.replaceChildren(
+    ...options.map((c) => {
+      const wrap = Object.assign(document.createElement("label"), { className: "chip" });
+      const box = Object.assign(document.createElement("input"), { type: "checkbox", value: c, checked: spec.valueColumns.includes(c) });
+      const index = spec.valueColumns.indexOf(c);
+      const swatch = Object.assign(document.createElement("span"), { className: "chip-swatch" });
+      swatch.style.background = index >= 0 ? palette[index % palette.length] : "transparent";
+      wrap.append(box, swatch, document.createTextNode(c));
+      return wrap;
+    }),
+  );
   dataStatus.textContent = spec.data.length
     ? `${spec.data.length} rows · ${spec.columns.length} columns${nums.length ? "" : " · no number columns found"}`
     : "No data yet.";
 }
 
-/**
- * One row per bar label with a row of color swatches: "none" plus each
- * palette color. Picking a swatch highlights that bar in that color.
- */
-function fillHighlights(): void {
-  const labels = [...new Set(spec.data.map((r) => String(r[spec.bar.labelColumn] ?? "")))].filter(Boolean);
-  const colors = defaultTheme.palettes[spec.palette]?.colors ?? Object.values(defaultTheme.palettes)[0].colors;
-  const current = new Map(spec.bar.highlight.map((h) => [h.label, h.color]));
-  const hidden = new Set(spec.bar.hideValues);
-  highlightList.replaceChildren(
-    ...labels.map((label, row) => {
-      const line = document.createElement("div");
-      line.className = "hl-row";
-      line.dataset.label = label;
-      const name = Object.assign(document.createElement("span"), { className: "hl-name", textContent: label });
-      const swatches = document.createElement("div");
-      swatches.className = "hl-swatches";
-      swatches.setAttribute("role", "radiogroup");
-      swatches.setAttribute("aria-label", `Color for ${label}`);
-      const options = [-1, ...colors.map((_, i) => i)];
-      for (const slot of options) {
-        const radio = document.createElement("input");
-        radio.type = "radio";
-        radio.name = `hl-${row}`;
-        radio.value = String(slot);
-        radio.className = slot < 0 ? "hl-swatch hl-none" : "hl-swatch";
-        radio.checked = (current.get(label) ?? -1) === slot;
-        radio.setAttribute("aria-label", slot < 0 ? "No highlight" : `Color ${slot + 1}`);
-        if (slot >= 0) radio.style.setProperty("--swatch", colors[slot]);
-        swatches.append(radio);
-      }
-      line.append(name, swatches);
-      return line;
-    }),
-  );
+/** Per-category controls for bar and column charts: value checklist and highlight colors. */
+function fillPerCategory(): void {
+  const labels = categories();
+  const palette = colors();
+  const current = new Map(spec.bars.highlight.map((h) => [h.label, h.color]));
+  const hidden = new Set(spec.bars.hideValues);
 
-  // Separate checklist: which bars print their value.
-  valueList.hidden = !spec.bar.showValues;
   valueList.querySelector(".chip-list")!.replaceChildren(
     ...labels.map((label) => {
-      const wrap = document.createElement("label");
-      wrap.className = "chip";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.value = label;
-      box.checked = !hidden.has(label);
-      wrap.append(box, document.createTextNode(label));
+      const wrap = Object.assign(document.createElement("label"), { className: "chip" });
+      wrap.append(Object.assign(document.createElement("input"), { type: "checkbox", value: label, checked: !hidden.has(label) }), document.createTextNode(label));
       return wrap;
     }),
   );
+
+  highlightList.replaceChildren(
+    ...labels.map((label, row) => {
+      const line = Object.assign(document.createElement("div"), { className: "hl-row" });
+      line.dataset.label = label;
+      const swatches = Object.assign(document.createElement("div"), { className: "hl-swatches" });
+      swatches.setAttribute("role", "radiogroup");
+      swatches.setAttribute("aria-label", `Color for ${label}`);
+      for (const slot of [-1, ...palette.map((_, i) => i)]) {
+        const radio = Object.assign(document.createElement("input"), {
+          type: "radio",
+          name: `hl-${row}`,
+          value: String(slot),
+          className: slot < 0 ? "hl-swatch hl-none" : "hl-swatch",
+          checked: (current.get(label) ?? -1) === slot,
+        });
+        radio.setAttribute("aria-label", slot < 0 ? "No highlight" : `Color ${slot + 1}`);
+        if (slot >= 0) radio.style.setProperty("--swatch", palette[slot]);
+        swatches.append(radio);
+      }
+      line.append(Object.assign(document.createElement("span"), { className: "hl-name", textContent: label }), swatches);
+      return line;
+    }),
+  );
 }
 
-function readHiddenValues(): string[] {
-  return [...valueList.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].filter((b) => !b.checked).map((b) => b.value);
+function fillAnnotations(): void {
+  const labels = categories();
+  annotationList.replaceChildren(
+    ...spec.line.annotations.map((note, i) => {
+      const box = Object.assign(document.createElement("div"), { className: "note" });
+      box.dataset.index = String(i);
+      const at = document.createElement("select");
+      at.className = "note-x";
+      at.setAttribute("aria-label", "Point");
+      at.append(...labels.map((l) => new Option(l, l)));
+      at.value = note.x;
+      const line = document.createElement("select");
+      line.className = "note-series";
+      line.setAttribute("aria-label", "Line");
+      line.append(...spec.valueColumns.map((c) => new Option(c, c)));
+      line.value = note.series;
+      line.hidden = spec.valueColumns.length < 2;
+      const remove = Object.assign(document.createElement("button"), { type: "button", textContent: "Remove", className: "note-remove" });
+      const text = Object.assign(document.createElement("textarea"), { className: "note-text", rows: 2, value: note.text, placeholder: "What happened here?" });
+      text.setAttribute("aria-label", "Note text");
+      box.append(at, line, remove, text);
+      return box;
+    }),
+  );
 }
 
-function readHighlights(): GraphicSpec["bar"]["highlight"] {
-  return [...highlightList.querySelectorAll<HTMLDivElement>(".hl-row")].flatMap((line) => {
-    const picked = line.querySelector<HTMLInputElement>("input:checked");
-    const color = picked ? Number(picked.value) : -1;
-    return color >= 0 ? [{ label: line.dataset.label ?? "", color }] : [];
+/** Show only the controls that apply to the current chart type and series count. */
+function updateVisibility(): void {
+  const multi = spec.valueColumns.length > 1;
+  document.querySelectorAll<HTMLElement>("[data-show]").forEach((el) => {
+    const needs = el.dataset.show!.split(" ");
+    const ok = needs.every((n) => (n === "bars" ? isBars() : n === "line" ? spec.type === "line" : n === "multi" ? multi : n === "single" ? !multi : true));
+    el.hidden = !ok;
   });
-}
-
-function updateFractionRow(): void {
+  valueList.hidden = !isBars() || !spec.bars.showValues;
   $("fraction-row").hidden = spec.format.style !== "percent";
+  $("category-label").textContent = spec.type === "line" ? "X axis (dates, years or labels)" : spec.type === "column" ? "Categories" : "Labels";
 }
 
-/** Read the form back into the spec. */
+// --- Form → spec ------------------------------------------------------------
+
 function readForm(): void {
-  const num = (id: string) => (input(id).value.trim() === "" ? null : Number(input(id).value));
+  const num = (id: string) => ($(id).value.trim() === "" ? null : Number($(id).value));
   const text: GraphicText = {};
   for (const field of TEXT_FIELDS) {
-    const value = input<HTMLInputElement | HTMLTextAreaElement>(`text-${field}`).value.trim();
+    const value = $<HTMLInputElement | HTMLTextAreaElement>(`text-${field}`).value.trim();
     if (value) text[field] = value;
   }
+  const type = (document.querySelector<HTMLInputElement>('input[name="chart-type"]:checked')?.value ?? "bar") as ChartType;
+  // Keep picked series in the order they were first chosen, so colors don't jump.
+  const checked = [...seriesList.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value);
+  const valueColumns = [...spec.valueColumns.filter((c) => checked.includes(c)), ...checked.filter((c) => !spec.valueColumns.includes(c))];
+  const range = { min: num("axis-min"), max: num("axis-max") };
+  const typeChanged = type !== spec.type;
+
   spec = {
     ...spec,
-    slug: input("slug").value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-"),
-    palette: input<HTMLSelectElement>("palette").value,
-    dataDownload: input("data-download").checked,
-    tooltips: input("tooltips").checked,
+    type,
+    slug: $("slug").value.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-"),
+    palette: $<HTMLSelectElement>("palette").value,
+    dataDownload: $("data-download").checked,
+    tooltips: $("tooltips").checked,
     text,
+    categoryColumn: categorySelect.value,
+    valueColumns,
     format: {
-      style: input<HTMLSelectElement>("num-style").value as GraphicSpec["format"]["style"],
-      decimals: Math.min(Math.max(Number(input("num-decimals").value) || 0, 0), 4),
-      percentIsFraction: input("num-fraction").checked,
-      prefix: input("num-prefix").value || undefined,
-      suffix: input("num-suffix").value || undefined,
+      style: $<HTMLSelectElement>("num-style").value as GraphicSpec["format"]["style"],
+      decimals: Math.min(Math.max(Number($("num-decimals").value) || 0, 0), 4),
+      percentIsFraction: $("num-fraction").checked,
+      prefix: $("num-prefix").value || undefined,
+      suffix: $("num-suffix").value || undefined,
     },
-    bar: {
-      ...spec.bar,
-      labelColumn: labelSelect.value,
-      valueColumn: valueSelect.value,
-      sort: input<HTMLSelectElement>("sort").value as GraphicSpec["bar"]["sort"],
-      showValues: input("show-values").checked,
-      min: num("axis-min"),
-      max: num("axis-max"),
-      highlight: readHighlights(),
-      hideValues: readHiddenValues(),
+    bars: {
+      ...spec.bars,
+      ...(typeChanged || type === "line" ? {} : range),
+      mode: $<HTMLSelectElement>("bars-mode").value as GraphicSpec["bars"]["mode"],
+      sort: $<HTMLSelectElement>("sort").value as GraphicSpec["bars"]["sort"],
+      showValues: $("show-values").checked,
+      highlight: [...highlightList.querySelectorAll<HTMLDivElement>(".hl-row")].flatMap((line) => {
+        const color = Number(line.querySelector<HTMLInputElement>("input:checked")?.value ?? -1);
+        return color >= 0 ? [{ label: line.dataset.label ?? "", color }] : [];
+      }),
+      hideValues: [...valueList.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].filter((b) => !b.checked).map((b) => b.value),
+    },
+    line: {
+      ...spec.line,
+      ...(typeChanged || type !== "line" ? {} : range),
+      labels: $<HTMLSelectElement>("line-labels").value as GraphicSpec["line"]["labels"],
+      dots: $("line-dots").checked,
+      annotations: [...annotationList.querySelectorAll<HTMLDivElement>(".note")].map((box) => ({
+        x: box.querySelector<HTMLSelectElement>(".note-x")!.value,
+        series: box.querySelector<HTMLSelectElement>(".note-series")!.value || spec.valueColumns[0],
+        text: box.querySelector<HTMLTextAreaElement>(".note-text")!.value,
+      })),
     },
   };
 }
 
+// --- Drawing ----------------------------------------------------------------
+
 function draw(): void {
   preview.style.width = `${previewWidth}px`;
-  if (!spec.bar.valueColumn) {
+  if (!spec.valueColumns.length) {
     preview.replaceChildren(Object.assign(document.createElement("p"), { className: "hint", textContent: "Add data with at least one column of numbers to see a chart." }));
     return;
   }
@@ -196,8 +246,10 @@ function draw(): void {
 function onDataChange(): void {
   const { columns, rows } = parseTable(dataInput.value);
   spec = withData(spec, columns, rows);
-  fillColumnSelects();
-  fillHighlights();
+  fillColumns();
+  fillPerCategory();
+  fillAnnotations();
+  updateVisibility();
   draw();
 }
 
@@ -210,16 +262,48 @@ dataInput.addEventListener("input", () => {
 });
 
 $("settings").addEventListener("input", (event) => {
-  if (event.target === dataInput) return;
+  const target = event.target as HTMLElement;
+  if (target === dataInput) return;
+  const previousType = spec.type;
   readForm();
-  const id = (event.target as HTMLElement).id;
-  if (event.target === labelSelect || id === "palette" || id === "show-values") fillHighlights();
-  updateFractionRow();
+  if (spec.type !== previousType) {
+    // The axis range fields show the new chart type's own range.
+    const range = spec.type === "line" ? spec.line : spec.bars;
+    $("axis-min").value = range.min === null ? "" : String(range.min);
+    $("axis-max").value = range.max === null ? "" : String(range.max);
+  }
+  if (target === categorySelect) spec = withData(spec, spec.columns, spec.data);
+  if (target === categorySelect || target.id === "palette" || seriesList.contains(target)) {
+    fillColumns();
+    fillPerCategory();
+    fillAnnotations();
+  }
+  updateVisibility();
   draw();
 });
 $("settings").addEventListener("submit", (event) => event.preventDefault());
 
-input("data-file").addEventListener("change", async (event) => {
+$("add-annotation").addEventListener("click", () => {
+  const labels = categories();
+  if (!labels.length || !spec.valueColumns.length) return;
+  spec = {
+    ...spec,
+    line: { ...spec.line, annotations: [...spec.line.annotations, { x: labels[labels.length - 1], series: spec.valueColumns[0], text: "" }] },
+  };
+  fillAnnotations();
+  annotationList.querySelector<HTMLTextAreaElement>(".note:last-child .note-text")?.focus();
+  draw();
+});
+annotationList.addEventListener("click", (event) => {
+  const button = (event.target as HTMLElement).closest(".note-remove");
+  if (!button) return;
+  const index = Number(button.closest<HTMLElement>(".note")!.dataset.index);
+  spec = { ...spec, line: { ...spec.line, annotations: spec.line.annotations.filter((_, i) => i !== index) } };
+  fillAnnotations();
+  draw();
+});
+
+$("data-file").addEventListener("change", async (event) => {
   const file = (event.target as HTMLInputElement).files?.[0];
   if (!file) return;
   dataInput.value = await file.text();
@@ -242,7 +326,7 @@ $("save-file").addEventListener("click", () => {
   URL.revokeObjectURL(link.href);
 });
 
-input("open-file").addEventListener("change", async (event) => {
+$("open-file").addEventListener("change", async (event) => {
   const field = event.target as HTMLInputElement;
   const file = field.files?.[0];
   field.value = "";
@@ -260,11 +344,12 @@ input("open-file").addEventListener("change", async (event) => {
     return;
   }
   showMessage("");
-  spec = upgradeSpec({ ...createSpec(), ...(parsed as GraphicSpec) });
+  spec = upgradeSpec(parsed as GraphicSpec);
   fillForm();
   draw();
 });
 
+// "New" asks inline, then offers a blank graphic or a sample of each chart type.
 const newConfirm = $("new-confirm");
 $("new-graphic").addEventListener("click", () => {
   newConfirm.hidden = false;
@@ -274,12 +359,14 @@ $("new-no").addEventListener("click", () => {
   newConfirm.hidden = true;
   $("new-graphic").hidden = false;
 });
-$("new-yes").addEventListener("click", () => {
-  newConfirm.hidden = true;
-  $("new-graphic").hidden = false;
-  spec = createSpec();
-  fillForm();
-  draw();
+document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((button) => {
+  button.addEventListener("click", () => {
+    newConfirm.hidden = true;
+    $("new-graphic").hidden = false;
+    spec = button.dataset.sample === "blank" ? createSpec() : starterSpec(button.dataset.sample as ChartType);
+    fillForm();
+    draw();
+  });
 });
 
 function showMessage(text: string): void {
@@ -303,7 +390,7 @@ function loadDraft(): GraphicSpec | null {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    return validateSpec(parsed).length ? null : upgradeSpec({ ...createSpec(), ...parsed });
+    return validateSpec(parsed).length ? null : upgradeSpec(parsed);
   } catch {
     return null;
   }

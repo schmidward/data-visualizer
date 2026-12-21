@@ -4,7 +4,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 
 ```json
 {
-  "engineVersion": "0.3.0",
+  "engineVersion": "0.4.0",
   "slug": "mo-largest-cities",
   "type": "bar",
   "text": {
@@ -25,13 +25,21 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
   ],
   "format": { "style": "number", "decimals": 0 },
   "palette": "harbor",
-  "bar": {
-    "labelColumn": "City",
-    "valueColumn": "Population",
+  "categoryColumn": "City",
+  "valueColumns": ["Population"],
+  "bars": {
+    "mode": "grouped",
     "sort": "descending",
     "highlight": [{ "label": "Kansas City", "color": 0 }, { "label": "St. Louis", "color": 1 }],
     "showValues": true,
     "hideValues": [],
+    "min": null,
+    "max": null
+  },
+  "line": {
+    "labels": "end",
+    "dots": false,
+    "annotations": [],
     "min": null,
     "max": null
   },
@@ -46,7 +54,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | --- | --- |
 | `engineVersion` | Engine version the graphic was made with. Exports bundle this version so later engine changes never alter a published graphic. |
 | `slug` | Short URL-safe name. Used for file names. |
-| `type` | Chart type. Phase 1 supports `"bar"`. |
+| `type` | `"bar"` (horizontal bars), `"column"` (vertical columns) or `"line"`. |
 | `text` | Words around the chart. Every field is optional; empty ones are left out. Straight quotes become curly quotes when rendered. |
 | `text.sourceUrl` | Optional web address. The source name becomes a link that opens in a new tab. Only `http` and `https` addresses are used; a bare `example.com` gets `https://` added. |
 | `columns`, `data` | The table, after type conversion: numbers, `true`/`false`, text, or `null` for blanks. Codes with leading zeros (ZIP, FIPS) stay text. |
@@ -55,14 +63,24 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | `format.percentIsFraction` | For percents: `true` if values are stored as 0.12 rather than 12. |
 | `format.prefix`, `format.suffix` | Extra text before or after every number. |
 | `palette` | Palette name from the theme: `harbor`, `ember` or `confluence`. |
-| `bar.labelColumn`, `bar.valueColumn` | Which columns hold bar labels and values. |
-| `bar.sort` | `"none"` (data order), `"descending"` or `"ascending"`. |
-| `bar.highlight` | Bars to color, each with its palette slot (`0` = first color). Different bars can use different colors. Other bars turn gray. Empty means every bar uses the first color. Files from engine 0.1, which stored a plain list of labels, are upgraded automatically. |
-| `bar.showValues` | Print each value at the end of its bar. |
-| `bar.hideValues` | Labels of bars whose value is hidden while `showValues` is on, for showing values on only some bars. |
-| `bar.min`, `bar.max` | Fix the axis range; `null` fits the data (always including zero). |
-| `tooltips` | Show a tooltip with the exact value when readers hover over or tab to a bar. Files without this field get `true`. |
+| `categoryColumn` | The column of bar labels, column categories, or the line chart's x values. For lines, x values can be years (`1950`), ISO dates (`2024-03` or `2024-03-15`), US dates (`3/15/2024`) or plain text; dates print in AP style. |
+| `valueColumns` | One or more columns of numbers. Each one is a series and takes the next palette color in order, so a series keeps its color when others are turned off. With two or more, the chart gets a color key. |
+| `bars.mode` | For bar and column charts with two or more series: `"grouped"` (side by side) or `"stacked"`. Stacks put negative values below zero and label the total. |
+| `bars.sort` | `"none"` (data order), `"descending"` or `"ascending"`. Sorts by the first series, or by the total when stacked. |
+| `bars.highlight` | For single-series bar and column charts: bars to color, each with its palette slot (`0` = first color). Different bars can use different colors. Other bars turn gray. Empty means every bar uses the first color. |
+| `bars.showValues` | Print each value at the end of its bar (the total for stacks). Column values only show when they fit. |
+| `bars.hideValues` | Labels of bars whose value is hidden while `showValues` is on. |
+| `bars.min`, `bars.max` | Fix the axis range; `null` fits the data (always including zero). |
+| `line.labels` | `"end"` names each line at its last point; `"key"` uses a color key above the chart. Narrow screens switch to a key if end labels don't fit. |
+| `line.dots` | Mark every data point. |
+| `line.annotations` | Notes pinned to a point: `{ "x": "1970", "series": "St. Louis County", "text": "…" }`. The note sits on whichever side of the point stays clear of the lines. |
+| `line.min`, `line.max` | Fix the y range; `null` fits the data, including zero when the data comes near it. |
+| `tooltips` | Show a tooltip with the exact value when readers hover over or tab to a bar, column or point on a line. Files without this field get `true`. |
 | `dataDownload` | Add a "Get the data" CSV link under the chart. |
+
+## Older files
+
+**Open** upgrades files from earlier engines automatically: 0.1 highlight lists become `{label, color}` entries, 0.2 `chatter` and `kicker` become `description` and `topline`, and 0.3 `bar.labelColumn` / `bar.valueColumn` become `categoryColumn` / `valueColumns` with the rest moving to `bars`.
 
 ## Versioning rules
 

@@ -13,7 +13,8 @@ export type Cell = string | number | boolean | null;
 /** One row of data, keyed by column name. */
 export type Row = Record<string, Cell>;
 
-export type ChartType = "bar";
+/** bar = horizontal bars · column = vertical bars · line = lines over an x axis of dates, numbers or labels */
+export type ChartType = "bar" | "column" | "line";
 
 /** How numbers are written on axes, labels and tooltips. */
 export interface NumberFormat {
@@ -46,26 +47,45 @@ export interface GraphicText {
   altText?: string;
 }
 
-export interface BarOptions {
-  /** Column holding each bar's label. */
-  labelColumn: string;
-  /** Column holding each bar's value. */
-  valueColumn: string;
-  /** "none" keeps the data order. */
+/** Options shared by bar and column charts. */
+export interface BarsOptions {
+  /** With two or more value columns: bars side by side ("grouped") or piled up ("stacked"). */
+  mode: "grouped" | "stacked";
+  /** "none" keeps the data order. Sorts by the first value column, or the total when stacked. */
   sort: "none" | "descending" | "ascending";
   /**
-   * Bars drawn in a palette color; every other bar is drawn muted.
+   * Single-series charts only: bars drawn in a palette color; every other bar is drawn muted.
    * Empty = all bars in the palette's first color.
    */
   highlight: Highlight[];
-  /** Show the value at the end of each bar. */
+  /** Print values on the bars (the total, for stacked bars). */
   showValues: boolean;
-  /** Labels of bars whose value is hidden even when showValues is on. */
+  /** Categories whose value is hidden even when showValues is on. */
   hideValues: string[];
-  /** Fix the axis start; null = 0 or the data minimum if negative. */
+  /** Fix the axis start; null = 0, or the data minimum if negative. */
   min: number | null;
   /** Fix the axis end; null = fit the data. */
   max: number | null;
+}
+
+/** A note pinned to one point on a line. */
+export interface Annotation {
+  /** The x value exactly as it appears in the category column. */
+  x: string;
+  /** The value column (series) the note points at. */
+  series: string;
+  text: string;
+}
+
+export interface LineOptions {
+  /** Fix the y axis start; null = fit the data (including zero when it's close). */
+  min: number | null;
+  max: number | null;
+  /** Name each line at its right end, or use a key above the chart. */
+  labels: "end" | "key";
+  /** Draw a dot on every data point. */
+  dots: boolean;
+  annotations: Annotation[];
 }
 
 /** One highlighted bar: its label and the palette slot (0 = first color) it is drawn in. */
@@ -88,7 +108,12 @@ export interface GraphicSpec {
   format: NumberFormat;
   /** Name of a palette in the theme. */
   palette: string;
-  bar: BarOptions;
+  /** Bar labels, column categories, or the line chart's x values. */
+  categoryColumn: string;
+  /** One or more columns of numbers. Each becomes a series, colored in palette order. */
+  valueColumns: string[];
+  bars: BarsOptions;
+  line: LineOptions;
   /** Allow readers to download the data as CSV. */
   dataDownload: boolean;
   /** Show a tooltip with the exact value when readers hover over or tab to a mark. */

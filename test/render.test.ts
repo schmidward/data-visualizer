@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createSpec, parseTable, render, upgradeSpec, withData } from "../src/engine";
 import { barPath, sortRows } from "../src/engine/charts/bar";
+import { columnPath, stackRow } from "../src/engine/charts/shared";
+import { inspectX, parseDate } from "../src/engine/xvalues";
 
 function sample() {
   const { columns, rows } = parseTable("City,Pop\nA,10\nB,30\nC,-5\nD,20");
@@ -10,8 +12,8 @@ function sample() {
 describe("withData", () => {
   it("picks a text label column and a numeric value column", () => {
     const spec = sample();
-    expect(spec.bar.labelColumn).toBe("City");
-    expect(spec.bar.valueColumn).toBe("Pop");
+    expect(spec.categoryColumn).toBe("City");
+    expect(spec.valueColumns).toEqual(["Pop"]);
   });
 });
 
@@ -35,7 +37,7 @@ describe("render", () => {
   it("mutes bars that aren't highlighted", () => {
     const el = document.createElement("div");
     const spec = sample();
-    render(el, { ...spec, bar: { ...spec.bar, highlight: [{ label: "B", color: 0 }] } }, { width: 600 });
+    render(el, { ...spec, bars: { ...spec.bars, highlight: [{ label: "B", color: 0 }] } }, { width: 600 });
     const fills = [...el.querySelectorAll(".dv-bar path")].map((p) => p.getAttribute("fill"));
     expect(new Set(fills).size).toBe(2);
   });
@@ -44,15 +46,15 @@ describe("render", () => {
     const el = document.createElement("div");
     const spec = sample();
     const highlight = [{ label: "A", color: 0 }, { label: "B", color: 2 }];
-    render(el, { ...spec, bar: { ...spec.bar, highlight } }, { width: 600 });
+    render(el, { ...spec, bars: { ...spec.bars, highlight } }, { width: 600 });
     const fills = [...el.querySelectorAll(".dv-bar path")].map((p) => p.getAttribute("fill"));
     expect(new Set(fills).size).toBe(3);
     expect(fills[0]).not.toBe(fills[1]);
   });
 
   it("upgrades 0.1 highlight lists", () => {
-    const old = { ...sample(), bar: { ...sample().bar, highlight: ["B"] as unknown as never[] } };
-    expect(upgradeSpec(old).bar.highlight).toEqual([{ label: "B", color: 0 }]);
+    const old = { ...sample(), bars: { ...sample().bars, highlight: ["B"] as unknown as never[] } };
+    expect(upgradeSpec(old).bars.highlight).toEqual([{ label: "B", color: 0 }]);
   });
 
   it("escapes markup in labels and text", () => {
@@ -73,7 +75,7 @@ describe("render", () => {
 describe("bar helpers", () => {
   it("sorts by value", () => {
     const spec = sample();
-    expect(sortRows(spec.data, "Pop", "descending").map((r) => r.City)).toEqual(["B", "D", "A", "C"]);
+    expect(sortRows(spec.data, ["Pop"], "descending").map((r) => r.City)).toEqual(["B", "D", "A", "C"]);
   });
   it("rounds only the data end", () => {
     expect(barPath(0, 100, 0, 20, true)).toMatch(/^M0,0H96Q100,0/);
@@ -117,14 +119,14 @@ describe("per-bar values", () => {
   it("hides the value only on listed bars", () => {
     const el = document.createElement("div");
     const spec = sample();
-    render(el, { ...spec, bar: { ...spec.bar, hideValues: ["A", "C"] } }, { width: 600 });
+    render(el, { ...spec, bars: { ...spec.bars, hideValues: ["A", "C"] } }, { width: 600 });
     const values = [...el.querySelectorAll(".dv-value")].map((t) => t.textContent);
     expect(values).toEqual(["30", "20"]);
   });
   it("upgrades 0.2 files with no hideValues", () => {
     const spec = sample();
-    const { hideValues: _drop, ...bar } = spec.bar;
-    expect(upgradeSpec({ ...spec, bar: bar as typeof spec.bar }).bar.hideValues).toEqual([]);
+    const { hideValues: _drop, ...bars } = spec.bars;
+    expect(upgradeSpec({ ...spec, bars: bars as typeof spec.bars }).bars.hideValues).toEqual([]);
   });
 });
 
@@ -144,5 +146,110 @@ describe("tooltips", () => {
     expect(on.querySelector(".dv-tooltip")).not.toBeNull();
     expect(off.querySelector(".dv-tooltip")).toBeNull();
     expect(off.querySelector(".dv-bar")?.getAttribute("tabindex")).toBeNull();
+  });
+});
+
+describe("upgrade 0.3 to 0.4", () => {
+  it("moves bar settings to bars and the label/value columns up", () => {
+    const { bars: _b, categoryColumn: _c, valueColumns: _v, ...rest } = sample();
+    const old = { ...rest, engineVersion: "0.3.0", bar: { labelColumn: "City", valueColumn: "Pop", sort: "descending", highlight: [], hideValues: ["A"] } } as never;
+    const up = upgradeSpec(old);
+    expect(up.categoryColumn).toBe("City");
+    expect(up.valueColumns).toEqual(["Pop"]);
+    expect(up.bars.sort).toBe("descending");
+    expect(up.bars.hideValues).toEqual(["A"]);
+    expect("bar" in up).toBe(false);
+    expect(up.line.labels).toBe("end");
+  });
+});
+
+function multi(type: "bar" | "column" | "line", mode: "grouped" | "stacked" = "grouped") {
+  const { columns, rows } = parseTable("Year,North,South,East\n2020,10,20,-4\n2021,12,18,6\n2022,15,25,8");
+  const spec = withData(createSpec({ type, text: { headline: "Multi" } }), columns, rows);
+  return { ...spec, valueColumns: ["North", "South", "East"], bars: { ...spec.bars, mode } };
+}
+
+describe("multi-series bars", () => {
+  it("draws grouped bars, one per value, with a legend", () => {
+    const el = document.createElement("div");
+    render(el, multi("bar"), { width: 600 });
+    expect(el.querySelectorAll(".dv-bar path")).toHaveLength(9);
+    expect(el.querySelectorAll(".dv-legend-item, .dv-legend > *").length).toBeGreaterThanOrEqual(3);
+  });
+  it("draws stacked bars as one row each", () => {
+    const el = document.createElement("div");
+    render(el, multi("bar", "stacked"), { width: 600 });
+    expect(el.querySelectorAll(".dv-bar")).toHaveLength(3);
+  });
+});
+
+describe("column chart", () => {
+  it("draws one column per row for a single series", () => {
+    const el = document.createElement("div");
+    const { columns, rows } = parseTable("Year,Pop\n1950,857\n1960,750\n1970,622");
+    render(el, withData(createSpec({ type: "column" }), columns, rows), { width: 600 });
+    expect(el.querySelectorAll(".dv-columns .dv-mark")).toHaveLength(3);
+  });
+  it("draws grouped and stacked columns", () => {
+    const grouped = document.createElement("div");
+    const stacked = document.createElement("div");
+    render(grouped, multi("column"), { width: 600 });
+    render(stacked, multi("column", "stacked"), { width: 600 });
+    expect(grouped.querySelectorAll(".dv-columns .dv-mark")).toHaveLength(9);
+    expect(stacked.querySelectorAll(".dv-columns .dv-mark")).toHaveLength(9);
+  });
+});
+
+describe("line chart", () => {
+  const line = (width: number) => {
+    const el = document.createElement("div");
+    render(el, multi("line"), { width });
+    return el;
+  };
+  it("draws one path per series", () => {
+    expect(line(600).querySelectorAll(".dv-lines path")).toHaveLength(3);
+  });
+  it("labels line ends on wide screens", () => {
+    expect(line(860).querySelectorAll(".dv-end-labels text").length).toBeGreaterThanOrEqual(3);
+  });
+  it("draws annotations", () => {
+    const el = document.createElement("div");
+    const spec = multi("line");
+    render(el, { ...spec, line: { ...spec.line, annotations: [{ x: "2021", series: "South", text: "A note" }] } }, { width: 600 });
+    expect(el.querySelector(".dv-annotations")?.textContent).toContain("A note");
+  });
+  it("can turn tooltips off", () => {
+    const el = document.createElement("div");
+    render(el, { ...multi("line"), tooltips: false }, { width: 600 });
+    expect(el.querySelector(".dv-overlay")).toBeNull();
+  });
+});
+
+describe("shared helpers", () => {
+  it("stacks negatives below zero and positives above", () => {
+    const { segments, positive, negative, total } = stackRow({ a: 5, b: -3, c: 2 }, ["a", "b", "c"]);
+    expect(positive).toBe(7);
+    expect(negative).toBe(-3);
+    expect(total).toBe(4);
+    expect(segments.find((s) => s.series === "c")).toMatchObject({ start: 5, end: 7 });
+    expect(segments.find((s) => s.series === "b")).toMatchObject({ start: 0, end: -3 });
+  });
+  it("rounds only the top of a positive column", () => {
+    expect(columnPath(0, 20, 100, 40, true)).toMatch(/^M0,100V44Q0,40/);
+    expect(columnPath(0, 20, 50, 50, true)).toBe("");
+  });
+});
+
+describe("x values", () => {
+  it("reads plain years as numbers", () => {
+    expect(inspectX([1950, 1960, 1970])).toMatchObject({ kind: "number", precision: "year" });
+  });
+  it("reads ISO months and US dates", () => {
+    expect(parseDate("2024-03")).toEqual({ time: Date.UTC(2024, 2, 1), precision: "month" });
+    expect(parseDate("3/15/2024")).toEqual({ time: Date.UTC(2024, 2, 15), precision: "day" });
+    expect(inspectX(["2024-01", "2024-02"]).kind).toBe("date");
+  });
+  it("falls back to text", () => {
+    expect(inspectX(["Q1", "Q2"])).toMatchObject({ kind: "text", values: [0, 1] });
   });
 });

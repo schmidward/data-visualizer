@@ -2,7 +2,9 @@ import { numericColumns, textColumns } from "./data";
 import type { GraphicSpec, Highlight, Row } from "./types";
 import { ENGINE_VERSION } from "./version";
 
-/** A blank bar-chart spec with sensible news defaults. */
+const CHART_TYPES = ["bar", "column", "line"];
+
+/** A blank spec with sensible news defaults. */
 export function createSpec(partial: Partial<GraphicSpec> = {}): GraphicSpec {
   return {
     engineVersion: ENGINE_VERSION,
@@ -13,29 +15,38 @@ export function createSpec(partial: Partial<GraphicSpec> = {}): GraphicSpec {
     columns: [],
     format: { style: "number", decimals: 0 },
     palette: "harbor",
-    bar: { labelColumn: "", valueColumn: "", sort: "none", highlight: [], showValues: true, hideValues: [], min: null, max: null },
+    categoryColumn: "",
+    valueColumns: [],
+    bars: { mode: "grouped", sort: "none", highlight: [], showValues: true, hideValues: [], min: null, max: null },
+    line: { min: null, max: null, labels: "end", dots: false, annotations: [] },
     dataDownload: true,
     tooltips: true,
     ...partial,
   };
 }
 
-/** Pick label and value columns for new data, keeping current choices when they still exist. */
+/** Pick category and value columns for new data, keeping current choices when they still exist. */
 export function withData(spec: GraphicSpec, columns: string[], rows: Row[]): GraphicSpec {
   const nums = numericColumns(columns, rows);
   const texts = textColumns(columns, rows);
-  const keep = (current: string, options: string[], fallback: string) => (options.includes(current) ? current : fallback);
-  const labelColumn = keep(spec.bar.labelColumn, columns, texts[0] ?? columns[0] ?? "");
+  const categoryColumn = columns.includes(spec.categoryColumn) ? spec.categoryColumn : (texts[0] ?? columns[0] ?? "");
+  const kept = spec.valueColumns.filter((c) => nums.includes(c) && c !== categoryColumn);
+  const valueColumns = kept.length ? kept : nums.filter((c) => c !== categoryColumn).slice(0, 1);
+  const categories = new Set(rows.map((r) => String(r[categoryColumn])));
   return {
     ...spec,
     columns,
     data: rows,
-    bar: {
-      ...spec.bar,
-      labelColumn,
-      valueColumn: keep(spec.bar.valueColumn, nums, nums[0] ?? ""),
-      highlight: spec.bar.highlight.filter((h) => rows.some((r) => String(r[labelColumn]) === h.label)),
-      hideValues: (spec.bar.hideValues ?? []).filter((h) => rows.some((r) => String(r[labelColumn]) === h)),
+    categoryColumn,
+    valueColumns,
+    bars: {
+      ...spec.bars,
+      highlight: spec.bars.highlight.filter((h) => categories.has(h.label)),
+      hideValues: spec.bars.hideValues.filter((h) => categories.has(h)),
+    },
+    line: {
+      ...spec.line,
+      annotations: spec.line.annotations.filter((a) => categories.has(a.x) && valueColumns.includes(a.series)),
     },
   };
 }
@@ -43,29 +54,48 @@ export function withData(spec: GraphicSpec, columns: string[], rows: Row[]): Gra
 /**
  * Bring a spec saved by an older engine up to the current format.
  * 0.1: highlight was a list of labels, all drawn in the first color.
- * 0.2: no per-bar value hiding (hideValues); the description was called "chatter"
- *      and the topline was called "kicker".
+ * 0.2: no per-bar value hiding; "description" was "chatter" and "topline" was "kicker".
+ * 0.3: bar-only; columns lived in bar.labelColumn / bar.valueColumn.
  */
-export function upgradeSpec(spec: GraphicSpec): GraphicSpec {
-  const raw = (spec.bar?.highlight ?? []) as unknown[];
-  const highlight: Highlight[] = raw.map((h) => (typeof h === "string" ? { label: h, color: 0 } : (h as Highlight)));
-  const text = { ...spec.text } as GraphicSpec["text"] & { chatter?: string; kicker?: string };
+export function upgradeSpec(input: GraphicSpec): GraphicSpec {
+  const legacy = input as GraphicSpec & { bar?: Record<string, unknown> };
+  const base = createSpec();
+  const oldBar = legacy.bar ?? {};
+  const bars = { ...base.bars, ...(oldBar as object), ...(input.bars ?? {}) } as GraphicSpec["bars"] & Record<string, unknown>;
+  const rawHighlight = (bars.highlight ?? []) as unknown[];
+  const highlight: Highlight[] = rawHighlight.map((h) => (typeof h === "string" ? { label: h, color: 0 } : (h as Highlight)));
+  delete bars.labelColumn;
+  delete bars.valueColumn;
+
+  const text = { ...input.text } as GraphicSpec["text"] & { chatter?: string; kicker?: string };
   if (text.chatter && !text.description) text.description = text.chatter;
   if (text.kicker && !text.topline) text.topline = text.kicker;
   delete text.chatter;
   delete text.kicker;
-  return { ...spec, tooltips: spec.tooltips ?? true, text, bar: { ...spec.bar, highlight, hideValues: spec.bar?.hideValues ?? [] } };
+
+  const spec: GraphicSpec & { bar?: unknown } = {
+    ...base,
+    ...input,
+    text,
+    tooltips: input.tooltips ?? true,
+    categoryColumn: input.categoryColumn ?? (oldBar.labelColumn as string) ?? "",
+    valueColumns: input.valueColumns ?? (oldBar.valueColumn ? [oldBar.valueColumn as string] : []),
+    bars: { ...bars, highlight, hideValues: bars.hideValues ?? [] },
+    line: { ...base.line, ...(input.line ?? {}) },
+  };
+  delete spec.bar;
+  return spec;
 }
 
 /** Check a spec loaded from a file before rendering it. Returns problems in plain words. */
 export function validateSpec(value: unknown): string[] {
   const problems: string[] = [];
-  const spec = value as Partial<GraphicSpec> | null;
+  const spec = value as Partial<GraphicSpec> & { bar?: unknown };
   if (!spec || typeof spec !== "object") return ["The file is not a graphic."];
   if (typeof spec.engineVersion !== "string") problems.push("Missing engine version.");
-  if (spec.type !== "bar") problems.push(`Unknown chart type: ${String(spec.type)}.`);
+  if (!CHART_TYPES.includes(String(spec.type))) problems.push(`Unknown chart type: ${String(spec.type)}.`);
   if (!Array.isArray(spec.data)) problems.push("Missing data rows.");
   if (!Array.isArray(spec.columns)) problems.push("Missing column list.");
-  if (!spec.bar || typeof spec.bar.valueColumn !== "string") problems.push("Missing bar settings.");
+  if (!spec.bars && !spec.bar) problems.push("Missing chart settings.");
   return problems;
 }

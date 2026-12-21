@@ -1,4 +1,6 @@
 import { renderBar } from "./charts/bar";
+import { renderColumn } from "./charts/column";
+import { renderLine } from "./charts/line";
 import { buildFrame } from "./components/frame";
 import { toCSV } from "./data";
 import { figureCSS } from "./styles";
@@ -22,9 +24,16 @@ export function render(container: HTMLElement, spec: GraphicSpec, options: Rende
   container.append(root);
 
   const width = Math.max(Math.floor(options.width), 200);
+  if (!spec.valueColumns.length || !spec.data.length) return;
   switch (spec.type) {
     case "bar":
       renderBar(body, spec, width, theme);
+      break;
+    case "column":
+      renderColumn(body, spec, width, theme);
+      break;
+    case "line":
+      renderLine(body, spec, width, theme);
       break;
   }
 }
