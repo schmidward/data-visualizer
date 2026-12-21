@@ -15,6 +15,9 @@ function card(parent: HTMLElement, label: string, width: number, spec: GraphicSp
 const bar = starterSpec("bar");
 const column = starterSpec("column");
 const line = starterSpec("line");
+const choropleth = starterSpec("map");
+const outline = starterSpec("map-outline");
+const dots = starterSpec("map-dots");
 
 const palettes = document.getElementById("palettes")!;
 for (const [key, palette] of Object.entries(defaultTheme.palettes)) {
@@ -59,6 +62,18 @@ section("lines", [
   ["Phone · 360 (line key)", 360, line],
   ["Tablet · 600", 600, line],
   ["Desktop · 860 · dots", 860, { ...line, palette: "confluence", line: { ...line.line, dots: true } }],
+]);
+
+section("maps", [
+  ["Colored areas · 360", 360, choropleth],
+  ["Colored areas · 600 · equal counts, Ember", 600, { ...choropleth, palette: "ember", map: { ...choropleth.map, breaks: "quantile" } }],
+  ["Colored areas · 860 · 3 steps, Confluence", 860, { ...choropleth, palette: "confluence", map: { ...choropleth.map, steps: 3 } }],
+  ["Highlighted areas · 360", 360, outline],
+  ["Highlighted areas · 600", 600, outline],
+  ["Dots sized by population · 360", 360, dots],
+  ["Dots sized by population · 600", 600, dots],
+  ["Dots, same size, highlights · 600", 600, { ...dots, map: { ...dots.map, sizeColumn: "", highlight: [{ label: "St. Louis", color: 1 }, { label: "Kansas City", color: 0 }] } }],
+  ["Missing data · 600", 600, { ...choropleth, text: { ...choropleth.text, headline: "Areas with no data stay gray (made-up gaps)" }, data: choropleth.data.filter((_, i) => i % 7 !== 0) }],
 ]);
 
 const survey = "Answer,2022,2024\nStrongly agree,18,24\nAgree,31,29\nNeutral,22,19\nDisagree,17,16\nStrongly disagree,12,12";

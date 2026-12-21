@@ -14,7 +14,7 @@ export type Cell = string | number | boolean | null;
 export type Row = Record<string, Cell>;
 
 /** bar = horizontal bars · column = vertical bars · line = lines over an x axis of dates, numbers or labels */
-export type ChartType = "bar" | "column" | "line";
+export type ChartType = "bar" | "column" | "line" | "map";
 
 /** How numbers are written on axes, labels and tooltips. */
 export interface NumberFormat {
@@ -88,6 +88,48 @@ export interface LineOptions {
   annotations: Annotation[];
 }
 
+/** A set of shapes to draw a map on: wards, counties, districts, tracts. */
+export interface Boundary {
+  /** Display name, e.g. "Missouri counties". */
+  name: string;
+  /** GeoJSON features (longitude/latitude), stored in the graphic so it is self-contained. */
+  features: GeoFeature[];
+}
+
+/** A GeoJSON feature with polygon geometry. Other geometry types are ignored. */
+export interface GeoFeature {
+  type: "Feature";
+  id?: string | number;
+  properties: Record<string, string | number | boolean | null>;
+  geometry: { type: "Polygon"; coordinates: number[][][] } | { type: "MultiPolygon"; coordinates: number[][][][] };
+}
+
+export interface MapOptions {
+  /**
+   * "choropleth" colors each area by the first value column.
+   * "outline" draws the areas and highlights chosen ones.
+   * "dots" places a dot for each row from latitude and longitude columns.
+   */
+  kind: "choropleth" | "outline" | "dots";
+  boundary: Boundary | null;
+  /** Feature property matched against the category column ("id" = the feature's own id). */
+  joinProperty: string;
+  /** Feature property used as each area's name in tooltips and labels. */
+  nameProperty: string;
+  /** Choropleth: number of color steps (3-7) and how the breaks are chosen. */
+  steps: number;
+  breaks: "equal" | "quantile";
+  /** Outline: areas drawn in a palette color, by area name. Others are gray. */
+  highlight: Highlight[];
+  /** Print names on highlighted areas (outline) or next to dots (dots). */
+  labels: boolean;
+  /** Dots: columns holding latitude and longitude. */
+  latColumn: string;
+  lonColumn: string;
+  /** Dots: column that sizes the dots by area; "" draws every dot the same size. */
+  sizeColumn: string;
+}
+
 /** One highlighted bar: its label and the palette slot (0 = first color) it is drawn in. */
 export interface Highlight {
   label: string;
@@ -114,6 +156,7 @@ export interface GraphicSpec {
   valueColumns: string[];
   bars: BarsOptions;
   line: LineOptions;
+  map: MapOptions;
   /** Allow readers to download the data as CSV. */
   dataDownload: boolean;
   /** Show a tooltip with the exact value when readers hover over or tab to a mark. */

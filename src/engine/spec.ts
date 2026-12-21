@@ -1,8 +1,22 @@
 import { numericColumns, textColumns } from "./data";
-import type { GraphicSpec, Highlight, Row } from "./types";
+import type { GraphicSpec, Highlight, MapOptions, Row } from "./types";
 import { ENGINE_VERSION } from "./version";
 
-const CHART_TYPES = ["bar", "column", "line"];
+const CHART_TYPES = ["bar", "column", "line", "map"];
+
+export const DEFAULT_MAP: MapOptions = {
+  kind: "choropleth",
+  boundary: null,
+  joinProperty: "",
+  nameProperty: "",
+  steps: 5,
+  breaks: "equal",
+  highlight: [],
+  labels: true,
+  latColumn: "",
+  lonColumn: "",
+  sizeColumn: "",
+};
 
 /** A blank spec with sensible news defaults. */
 export function createSpec(partial: Partial<GraphicSpec> = {}): GraphicSpec {
@@ -19,6 +33,7 @@ export function createSpec(partial: Partial<GraphicSpec> = {}): GraphicSpec {
     valueColumns: [],
     bars: { mode: "grouped", sort: "none", highlight: [], showValues: true, hideValues: [], min: null, max: null },
     line: { min: null, max: null, labels: "end", dots: false, annotations: [] },
+    map: { ...DEFAULT_MAP },
     dataDownload: true,
     tooltips: true,
     ...partial,
@@ -56,6 +71,7 @@ export function withData(spec: GraphicSpec, columns: string[], rows: Row[]): Gra
  * 0.1: highlight was a list of labels, all drawn in the first color.
  * 0.2: no per-bar value hiding; "description" was "chatter" and "topline" was "kicker".
  * 0.3: bar-only; columns lived in bar.labelColumn / bar.valueColumn.
+ * 0.4: no maps; map settings get defaults.
  */
 export function upgradeSpec(input: GraphicSpec): GraphicSpec {
   const legacy = input as GraphicSpec & { bar?: Record<string, unknown> };
@@ -82,6 +98,7 @@ export function upgradeSpec(input: GraphicSpec): GraphicSpec {
     valueColumns: input.valueColumns ?? (oldBar.valueColumn ? [oldBar.valueColumn as string] : []),
     bars: { ...bars, highlight, hideValues: bars.hideValues ?? [] },
     line: { ...base.line, ...(input.line ?? {}) },
+    map: { ...base.map, ...(input.map ?? {}) },
   };
   delete spec.bar;
   return spec;

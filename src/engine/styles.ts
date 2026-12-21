@@ -36,6 +36,8 @@ export function figureCSS(theme: Theme): string {
 .dv-legend-box { width: 12px; height: 12px; border-radius: 2px; }
 .dv-legend-line { width: 16px; height: 3px; border-radius: 2px; }
 .dv-overlay { outline: none; cursor: crosshair; }
+.dv-area, .dv-dot { outline: none; }
+.dv-dot:focus-visible { stroke: ${c.text}; stroke-width: 2; }
 .dv-overlay:focus-visible { stroke: ${c.text}; stroke-width: 1; }
 @media (max-width: 480px) { .dv-headline { font-size: 20px; } .dv-description { font-size: 15px; } }
 `;

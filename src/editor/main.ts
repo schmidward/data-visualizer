@@ -1,6 +1,13 @@
 import {
   ENGINE_VERSION,
+  bestJoin,
   createSpec,
+  featureProperties,
+  featureValue,
+  guessLatLon,
+  guessNameProperty,
+  joinReport,
+  loadBoundary,
   defaultTheme,
   numericColumns,
   paletteColors,
@@ -10,11 +17,12 @@ import {
   upgradeSpec,
   validateSpec,
   withData,
-  type ChartType,
+  type Boundary,
   type GraphicSpec,
   type GraphicText,
 } from "../engine";
-import { starterSpec } from "./sample";
+import { BUILT_IN_BOUNDARIES } from "../boundaries";
+import { starterSpec, type SampleName } from "./sample";
 
 const STORAGE_KEY = "dv-editor-draft";
 
@@ -28,6 +36,8 @@ const seriesList = $<HTMLDivElement>("series-list");
 const highlightList = $<HTMLDivElement>("highlight-list");
 const valueList = $<HTMLFieldSetElement>("value-list");
 const annotationList = $<HTMLDivElement>("annotation-list");
+const mapHighlightList = $<HTMLDivElement>("map-highlight-list");
+const boundarySelect = $<HTMLSelectElement>("map-boundary");
 const TEXT_FIELDS: (keyof GraphicText)[] = ["topline", "headline", "description", "chartLabel", "notes", "source", "sourceUrl", "credit", "altText"];
 
 let spec: GraphicSpec = loadDraft() ?? starterSpec("bar");
@@ -68,6 +78,7 @@ function fillForm(): void {
   fillColumns();
   fillPerCategory();
   fillAnnotations();
+  fillMap();
   updateVisibility();
 }
 
@@ -96,7 +107,6 @@ function fillColumns(): void {
 /** Per-category controls for bar and column charts: value checklist and highlight colors. */
 function fillPerCategory(): void {
   const labels = categories();
-  const palette = colors();
   const current = new Map(spec.bars.highlight.map((h) => [h.label, h.color]));
   const hidden = new Set(spec.bars.hideValues);
 
@@ -108,7 +118,14 @@ function fillPerCategory(): void {
     }),
   );
 
-  highlightList.replaceChildren(
+  fillHighlights(highlightList, labels, current, "hl");
+}
+
+/** Rows of color swatches, one per label: ∅ for gray, or a palette slot. */
+function fillHighlights(list: HTMLElement, labels: string[], current: Map<string, number>, prefix: string): void {
+  const palette = colors();
+  list.classList.toggle("long", labels.length > 14);
+  list.replaceChildren(
     ...labels.map((label, row) => {
       const line = Object.assign(document.createElement("div"), { className: "hl-row" });
       line.dataset.label = label;
@@ -118,7 +135,7 @@ function fillPerCategory(): void {
       for (const slot of [-1, ...palette.map((_, i) => i)]) {
         const radio = Object.assign(document.createElement("input"), {
           type: "radio",
-          name: `hl-${row}`,
+          name: `${prefix}-${row}`,
           value: String(slot),
           className: slot < 0 ? "hl-swatch hl-none" : "hl-swatch",
           checked: (current.get(label) ?? -1) === slot,
@@ -131,6 +148,112 @@ function fillPerCategory(): void {
       return line;
     }),
   );
+}
+
+function readHighlights(list: HTMLElement): { label: string; color: number }[] {
+  return [...list.querySelectorAll<HTMLDivElement>(".hl-row")].flatMap((line) => {
+    const color = Number(line.querySelector<HTMLInputElement>("input:checked")?.value ?? -1);
+    return color >= 0 ? [{ label: line.dataset.label ?? "", color }] : [];
+  });
+}
+
+// --- Maps -------------------------------------------------------------------
+
+const isMap = () => spec.type === "map";
+const areaNames = () => {
+  const b = spec.map.boundary;
+  if (!b) return [];
+  return [...new Set(b.features.map((f) => featureValue(f, spec.map.nameProperty || spec.map.joinProperty)))].filter(Boolean).sort((a, b) => a.localeCompare(b));
+};
+
+function builtInId(boundary: Boundary | null): string {
+  if (!boundary) return "none";
+  const match = BUILT_IN_BOUNDARIES.find((b) => b.boundary.name === boundary.name && b.boundary.features.length === boundary.features.length);
+  return match ? match.id : "custom";
+}
+
+/** Fill the map controls from the spec. */
+function fillMap(): void {
+  const m = spec.map;
+  $<HTMLSelectElement>("map-kind").value = m.kind;
+  boundarySelect.replaceChildren(
+    ...BUILT_IN_BOUNDARIES.map((b) => new Option(`${b.boundary.name} (built in)`, b.id)),
+    ...(m.boundary && builtInId(m.boundary) === "custom" ? [new Option(`${m.boundary.name} (uploaded)`, "custom")] : []),
+    ...(m.kind === "dots" ? [new Option("None (dots only)", "none")] : []),
+  );
+  boundarySelect.value = builtInId(m.boundary);
+  const props = m.boundary ? featureProperties(m.boundary) : [];
+  $<HTMLSelectElement>("map-join").replaceChildren(...props.map((p) => new Option(p, p)));
+  $<HTMLSelectElement>("map-join").value = m.joinProperty;
+  $<HTMLSelectElement>("map-name").replaceChildren(...props.map((p) => new Option(p, p)));
+  $<HTMLSelectElement>("map-name").value = m.nameProperty;
+  const numberCols = numericColumns(spec.columns, spec.data);
+  for (const id of ["map-lat", "map-lon"]) {
+    $<HTMLSelectElement>(id).replaceChildren(new Option("Choose a column", ""), ...numberCols.map((c) => new Option(c, c)));
+  }
+  $<HTMLSelectElement>("map-lat").value = m.latColumn;
+  $<HTMLSelectElement>("map-lon").value = m.lonColumn;
+  $<HTMLSelectElement>("map-size").replaceChildren(
+    new Option("Same size for every dot", ""),
+    ...numberCols.filter((c) => c !== m.latColumn && c !== m.lonColumn).map((c) => new Option(c, c)),
+  );
+  $<HTMLSelectElement>("map-size").value = m.sizeColumn;
+  $("map-steps").value = String(m.steps);
+  $<HTMLSelectElement>("map-breaks").value = m.breaks;
+  $("map-labels").checked = m.labels;
+  const dots = m.kind === "dots";
+  $("map-labels-text").textContent = dots ? "Label dots (highlighted ones, if any)" : "Label highlighted areas";
+  $("map-hl-title").textContent = dots ? "Highlight dots" : "Highlight areas";
+  // Picked ones first, so they're easy to find in a long list of areas.
+  const picked = new Map(m.highlight.map((h) => [h.label, h.color]));
+  const names = dots ? categories() : areaNames();
+  fillHighlights(mapHighlightList, [...names.filter((n) => picked.has(n)), ...names.filter((n) => !picked.has(n))], picked, "mhl");
+  fillJoinReport();
+}
+
+function fillJoinReport(): void {
+  const m = spec.map;
+  const box = $("join-report");
+  if (!m.boundary || m.kind === "dots" || !spec.data.length || !m.joinProperty) {
+    box.textContent = m.boundary ? "" : "Pick or upload boundaries to draw a map.";
+    return;
+  }
+  const r = joinReport(m.boundary, spec.data, spec.categoryColumn, m.joinProperty, m.nameProperty);
+  const list = (items: string[]) => (items.length > 6 ? `${items.slice(0, 6).join(", ")} and ${items.length - 6} more` : items.join(", "));
+  const parts = [`${r.matched} of ${m.boundary.features.length} areas matched a row.`];
+  if (r.unmatchedRows.length) parts.push(`Rows with no area: ${list(r.unmatchedRows)}.`);
+  if (m.kind === "choropleth" && r.unmatchedAreas.length && r.unmatchedAreas.length < m.boundary.features.length) parts.push(`Areas with no row: ${list(r.unmatchedAreas)}.`);
+  box.textContent = parts.join(" ");
+}
+
+/** After new data or a new boundary, line up the join and coordinate columns. */
+function autoMap(): void {
+  const m = spec.map;
+  if (!m.boundary && m.kind !== "dots") {
+    const first = BUILT_IN_BOUNDARIES[0];
+    spec = { ...spec, map: { ...m, boundary: first.boundary, joinProperty: first.joinProperty, nameProperty: first.nameProperty } };
+  }
+  const map = spec.map;
+  if (map.kind === "dots") {
+    const guess = guessLatLon(spec.columns);
+    const latColumn = spec.columns.includes(map.latColumn) ? map.latColumn : guess.lat;
+    const lonColumn = spec.columns.includes(map.lonColumn) ? map.lonColumn : guess.lon;
+    const valueColumns = spec.valueColumns.filter((c) => c !== latColumn && c !== lonColumn);
+    const nums = numericColumns(spec.columns, spec.data).filter((c) => c !== latColumn && c !== lonColumn && c !== spec.categoryColumn);
+    spec = { ...spec, valueColumns: valueColumns.length ? valueColumns : nums.slice(0, 1), map: { ...map, latColumn, lonColumn, sizeColumn: spec.columns.includes(map.sizeColumn) ? map.sizeColumn : "" } };
+    return;
+  }
+  if (!map.boundary || !spec.data.length) return;
+  const current = map.joinProperty && spec.categoryColumn ? joinReport(map.boundary, spec.data, spec.categoryColumn, map.joinProperty, map.nameProperty).matched : 0;
+  if (current === 0) {
+    const best = bestJoin(map.boundary, spec.columns, spec.data);
+    if (best) {
+      const valueColumns = spec.valueColumns.filter((c) => c !== best.column);
+      const nums = numericColumns(spec.columns, spec.data).filter((c) => c !== best.column);
+      spec = { ...spec, categoryColumn: best.column, valueColumns: valueColumns.length ? valueColumns : nums.slice(0, 1), map: { ...map, joinProperty: best.property } };
+    }
+  }
+  if (!spec.map.nameProperty) spec = { ...spec, map: { ...spec.map, nameProperty: guessNameProperty(spec.map.boundary!) } };
 }
 
 function fillAnnotations(): void {
@@ -162,14 +285,38 @@ function fillAnnotations(): void {
 /** Show only the controls that apply to the current chart type and series count. */
 function updateVisibility(): void {
   const multi = spec.valueColumns.length > 1;
+  const kind = spec.map.kind;
+  const tests: Record<string, () => boolean> = {
+    bars: isBars,
+    line: () => spec.type === "line",
+    map: isMap,
+    notmap: () => !isMap(),
+    multi: () => multi,
+    single: () => !multi,
+    areas: () => kind !== "dots",
+    choropleth: () => kind === "choropleth",
+    dots: () => kind === "dots",
+    nochoro: () => kind !== "choropleth",
+  };
   document.querySelectorAll<HTMLElement>("[data-show]").forEach((el) => {
-    const needs = el.dataset.show!.split(" ");
-    const ok = needs.every((n) => (n === "bars" ? isBars() : n === "line" ? spec.type === "line" : n === "multi" ? multi : n === "single" ? !multi : true));
-    el.hidden = !ok;
+    el.hidden = !el.dataset.show!.split(" ").every((n) => tests[n]?.() ?? true);
   });
   valueList.hidden = !isBars() || !spec.bars.showValues;
   $("fraction-row").hidden = spec.format.style !== "percent";
-  $("category-label").textContent = spec.type === "line" ? "X axis (dates, years or labels)" : spec.type === "column" ? "Categories" : "Labels";
+  $("category-label").textContent = isMap()
+    ? kind === "dots"
+      ? "Dot names"
+      : "Area key (matches the map)"
+    : spec.type === "line"
+      ? "X axis (dates, years or labels)"
+      : spec.type === "column"
+        ? "Categories"
+        : "Labels";
+  $("values-hint").textContent = !isMap()
+    ? "(pick one or more; each becomes a color)"
+    : kind === "choropleth"
+      ? "(the first one colors the map; all show in the tooltip)"
+      : "(shown in the tooltip)";
 }
 
 // --- Form → spec ------------------------------------------------------------
@@ -181,7 +328,7 @@ function readForm(): void {
     const value = $<HTMLInputElement | HTMLTextAreaElement>(`text-${field}`).value.trim();
     if (value) text[field] = value;
   }
-  const type = (document.querySelector<HTMLInputElement>('input[name="chart-type"]:checked')?.value ?? "bar") as ChartType;
+  const type = (document.querySelector<HTMLInputElement>('input[name="chart-type"]:checked')?.value ?? "bar") as GraphicSpec["type"];
   // Keep picked series in the order they were first chosen, so colors don't jump.
   const checked = [...seriesList.querySelectorAll<HTMLInputElement>("input:checked")].map((b) => b.value);
   const valueColumns = [...spec.valueColumns.filter((c) => checked.includes(c)), ...checked.filter((c) => !spec.valueColumns.includes(c))];
@@ -211,10 +358,7 @@ function readForm(): void {
       mode: $<HTMLSelectElement>("bars-mode").value as GraphicSpec["bars"]["mode"],
       sort: $<HTMLSelectElement>("sort").value as GraphicSpec["bars"]["sort"],
       showValues: $("show-values").checked,
-      highlight: [...highlightList.querySelectorAll<HTMLDivElement>(".hl-row")].flatMap((line) => {
-        const color = Number(line.querySelector<HTMLInputElement>("input:checked")?.value ?? -1);
-        return color >= 0 ? [{ label: line.dataset.label ?? "", color }] : [];
-      }),
+      highlight: readHighlights(highlightList),
       hideValues: [...valueList.querySelectorAll<HTMLInputElement>("input[type=checkbox]")].filter((b) => !b.checked).map((b) => b.value),
     },
     line: {
@@ -228,6 +372,19 @@ function readForm(): void {
         text: box.querySelector<HTMLTextAreaElement>(".note-text")!.value,
       })),
     },
+    map: {
+      ...spec.map,
+      kind: $<HTMLSelectElement>("map-kind").value as GraphicSpec["map"]["kind"],
+      joinProperty: $<HTMLSelectElement>("map-join").value || spec.map.joinProperty,
+      nameProperty: $<HTMLSelectElement>("map-name").value || spec.map.nameProperty,
+      steps: Math.min(Math.max(Math.round(Number($("map-steps").value)) || 5, 3), 7),
+      breaks: $<HTMLSelectElement>("map-breaks").value as GraphicSpec["map"]["breaks"],
+      labels: $("map-labels").checked,
+      latColumn: $<HTMLSelectElement>("map-lat").value,
+      lonColumn: $<HTMLSelectElement>("map-lon").value,
+      sizeColumn: $<HTMLSelectElement>("map-size").value,
+      highlight: readHighlights(mapHighlightList),
+    },
   };
 }
 
@@ -235,8 +392,14 @@ function readForm(): void {
 
 function draw(): void {
   preview.style.width = `${previewWidth}px`;
-  if (!spec.valueColumns.length) {
-    preview.replaceChildren(Object.assign(document.createElement("p"), { className: "hint", textContent: "Add data with at least one column of numbers to see a chart." }));
+  const ready = isMap() ? Boolean(spec.map.boundary) || spec.map.kind === "dots" : spec.valueColumns.length > 0;
+  if (!ready) {
+    preview.replaceChildren(
+      Object.assign(document.createElement("p"), {
+        className: "hint",
+        textContent: isMap() ? "Pick or upload boundaries to draw a map." : "Add data with at least one column of numbers to see a chart.",
+      }),
+    );
     return;
   }
   render(preview, spec, { width: previewWidth });
@@ -246,9 +409,11 @@ function draw(): void {
 function onDataChange(): void {
   const { columns, rows } = parseTable(dataInput.value);
   spec = withData(spec, columns, rows);
+  if (isMap()) autoMap();
   fillColumns();
   fillPerCategory();
   fillAnnotations();
+  fillMap();
   updateVisibility();
   draw();
 }
@@ -264,7 +429,9 @@ dataInput.addEventListener("input", () => {
 $("settings").addEventListener("input", (event) => {
   const target = event.target as HTMLElement;
   if (target === dataInput) return;
+  if (target === boundarySelect || target.id === "boundary-file") return;
   const previousType = spec.type;
+  const previousKind = spec.map.kind;
   readForm();
   if (spec.type !== previousType) {
     // The axis range fields show the new chart type's own range.
@@ -273,15 +440,51 @@ $("settings").addEventListener("input", (event) => {
     $("axis-max").value = range.max === null ? "" : String(range.max);
   }
   if (target === categorySelect) spec = withData(spec, spec.columns, spec.data);
-  if (target === categorySelect || target.id === "palette" || seriesList.contains(target)) {
+  const mapChanged = isMap() && (spec.type !== previousType || spec.map.kind !== previousKind);
+  if (mapChanged) autoMap();
+  if (mapChanged || target === categorySelect || target.id === "palette" || seriesList.contains(target)) {
     fillColumns();
     fillPerCategory();
     fillAnnotations();
   }
+  if (mapChanged || ["map-join", "map-name", "map-lat", "map-lon", "palette"].includes(target.id) || target === categorySelect || target.id === "map-kind") fillMap();
   updateVisibility();
   draw();
 });
 $("settings").addEventListener("submit", (event) => event.preventDefault());
+
+boundarySelect.addEventListener("change", () => {
+  const choice = boundarySelect.value;
+  const built = BUILT_IN_BOUNDARIES.find((b) => b.id === choice);
+  if (built) spec = { ...spec, map: { ...spec.map, boundary: built.boundary, joinProperty: built.joinProperty, nameProperty: built.nameProperty, highlight: [] } };
+  else if (choice === "none") spec = { ...spec, map: { ...spec.map, boundary: null, highlight: [] } };
+  autoMap();
+  fillColumns();
+  fillMap();
+  updateVisibility();
+  draw();
+});
+
+$("boundary-file").addEventListener("change", async (event) => {
+  const field = event.target as HTMLInputElement;
+  const file = field.files?.[0];
+  field.value = "";
+  if (!file) return;
+  let boundary: Boundary;
+  try {
+    boundary = loadBoundary(JSON.parse(await file.text()), file.name.replace(/\.(geo|topo)?json$/i, ""));
+  } catch (error) {
+    showMessage(error instanceof SyntaxError ? "That boundary file isn't valid JSON." : `Couldn't use that boundary file. ${(error as Error).message}`);
+    return;
+  }
+  showMessage(file.size > 3_000_000 ? "This boundary file is large, so the graphic will be too. A simplified file (for example from mapshaper.org) keeps embeds fast." : "");
+  spec = { ...spec, map: { ...spec.map, boundary, joinProperty: "", nameProperty: guessNameProperty(boundary), highlight: [] } };
+  autoMap();
+  fillColumns();
+  fillMap();
+  updateVisibility();
+  draw();
+});
 
 $("add-annotation").addEventListener("click", () => {
   const labels = categories();
@@ -363,7 +566,7 @@ document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((button) =
   button.addEventListener("click", () => {
     newConfirm.hidden = true;
     $("new-graphic").hidden = false;
-    spec = button.dataset.sample === "blank" ? createSpec() : starterSpec(button.dataset.sample as ChartType);
+    spec = button.dataset.sample === "blank" ? createSpec() : starterSpec(button.dataset.sample as SampleName);
     fillForm();
     draw();
   });

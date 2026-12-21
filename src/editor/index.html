@@ -22,6 +22,9 @@
           <button type="button" data-sample="bar">Bar sample</button>
           <button type="button" data-sample="column">Column sample</button>
           <button type="button" data-sample="line">Line sample</button>
+          <button type="button" data-sample="map">Map: colored areas</button>
+          <button type="button" data-sample="map-outline">Map: highlighted areas</button>
+          <button type="button" data-sample="map-dots">Map: dots</button>
           <button type="button" id="new-no">Cancel</button>
         </span>
         <button type="button" id="new-graphic">New</button>
@@ -48,10 +51,33 @@
             <label><input type="radio" name="chart-type" value="bar" /> Bar</label>
             <label><input type="radio" name="chart-type" value="column" /> Column</label>
             <label><input type="radio" name="chart-type" value="line" /> Line</label>
+            <label><input type="radio" name="chart-type" value="map" /> Map</label>
+          </div>
+          <div data-show="map">
+            <label>Map style
+              <select id="map-kind">
+                <option value="choropleth">Color areas by a value</option>
+                <option value="outline">Highlight chosen areas</option>
+                <option value="dots">Dots from latitude and longitude</option>
+              </select>
+            </label>
+            <label>Boundaries<select id="map-boundary"></select></label>
+            <label class="button small">Upload boundaries (GeoJSON or TopoJSON)…<input type="file" id="boundary-file" accept=".json,.geojson,.topojson,application/json,application/geo+json" hidden /></label>
           </div>
           <label><span id="category-label">Labels</span><select id="category-column"></select></label>
+          <div data-show="map areas">
+            <div class="grid-2">
+              <label>Matches this map field<select id="map-join"></select></label>
+              <label>Area names from<select id="map-name"></select></label>
+            </div>
+            <p class="hint" id="join-report" aria-live="polite"></p>
+          </div>
+          <div data-show="map dots" class="grid-2">
+            <label>Latitude<select id="map-lat"></select></label>
+            <label>Longitude<select id="map-lon"></select></label>
+          </div>
           <fieldset>
-            <legend>Values <span class="hint">(pick one or more; each becomes a color)</span></legend>
+            <legend>Values <span class="hint" id="values-hint">(pick one or more; each becomes a color)</span></legend>
             <div id="series-list" class="chip-list"></div>
           </fieldset>
           <label data-show="bars multi">Show series
@@ -70,11 +96,31 @@
             </label>
             <label>Colors<select id="palette"></select></label>
           </div>
-          <div class="grid-2">
+          <div class="grid-2" data-show="notmap">
             <label>Axis starts at<input id="axis-min" type="number" step="any" placeholder="Auto" /></label>
             <label>Axis ends at<input id="axis-max" type="number" step="any" placeholder="Auto" /></label>
           </div>
           <label class="check"><input type="checkbox" id="tooltips" /> Show a tooltip on hover</label>
+
+          <div data-show="map">
+            <div class="grid-2" data-show="choropleth">
+              <label>Color steps<input id="map-steps" type="number" min="3" max="7" step="1" /></label>
+              <label>Breaks
+                <select id="map-breaks">
+                  <option value="equal">Equal ranges</option>
+                  <option value="quantile">Equal counts</option>
+                </select>
+              </label>
+            </div>
+            <label data-show="dots">Size dots by
+              <select id="map-size"></select>
+            </label>
+            <label class="check" data-show="nochoro"><input type="checkbox" id="map-labels" /> <span id="map-labels-text">Label highlighted areas</span></label>
+            <fieldset data-show="nochoro">
+              <legend><span id="map-hl-title">Highlight areas</span> <span class="hint">(pick a color; others stay gray)</span></legend>
+              <div id="map-highlight-list" class="hl-list"></div>
+            </fieldset>
+          </div>
 
           <div data-show="line">
             <label>Name the lines

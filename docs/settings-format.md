@@ -4,7 +4,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 
 ```json
 {
-  "engineVersion": "0.4.0",
+  "engineVersion": "0.5.0",
   "slug": "mo-largest-cities",
   "type": "bar",
   "text": {
@@ -43,6 +43,19 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
     "min": null,
     "max": null
   },
+  "map": {
+    "kind": "choropleth",
+    "boundary": { "name": "Missouri counties", "features": ["…GeoJSON features…"] },
+    "joinProperty": "fips",
+    "nameProperty": "name",
+    "steps": 5,
+    "breaks": "equal",
+    "highlight": [],
+    "labels": true,
+    "latColumn": "",
+    "lonColumn": "",
+    "sizeColumn": ""
+  },
   "dataDownload": true,
   "tooltips": true
 }
@@ -54,7 +67,7 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | --- | --- |
 | `engineVersion` | Engine version the graphic was made with. Exports bundle this version so later engine changes never alter a published graphic. |
 | `slug` | Short URL-safe name. Used for file names. |
-| `type` | `"bar"` (horizontal bars), `"column"` (vertical columns) or `"line"`. |
+| `type` | `"bar"` (horizontal bars), `"column"` (vertical columns), `"line"` or `"map"`. |
 | `text` | Words around the chart. Every field is optional; empty ones are left out. Straight quotes become curly quotes when rendered. |
 | `text.sourceUrl` | Optional web address. The source name becomes a link that opens in a new tab. Only `http` and `https` addresses are used; a bare `example.com` gets `https://` added. |
 | `columns`, `data` | The table, after type conversion: numbers, `true`/`false`, text, or `null` for blanks. Codes with leading zeros (ZIP, FIPS) stay text. |
@@ -75,12 +88,21 @@ A graphic is one JSON object, a `GraphicSpec` (defined in `src/engine/types.ts`)
 | `line.dots` | Mark every data point. |
 | `line.annotations` | Notes pinned to a point: `{ "x": "1970", "series": "St. Louis County", "text": "…" }`. The note sits on whichever side of the point stays clear of the lines. |
 | `line.min`, `line.max` | Fix the y range; `null` fits the data, including zero when the data comes near it. |
+| `map.kind` | `"choropleth"` colors each area by the first value column. `"outline"` draws every area gray and colors the ones in `map.highlight`. `"dots"` places a dot for each row from latitude and longitude. |
+| `map.boundary` | The shapes: a name plus GeoJSON polygon features in longitude/latitude. Stored in the file so a graphic is self-contained. Uploaded GeoJSON or TopoJSON is converted on load: polygons only, coordinates rounded to 5 decimals, ring direction fixed. `null` is allowed for dot maps. |
+| `map.joinProperty` | The feature property matched against `categoryColumn` (`"id"` means the feature's own id). Matching ignores case, extra spaces and leading zeros on number codes, so `029510` matches `29510`. |
+| `map.nameProperty` | The feature property shown as each area's name in tooltips and labels. |
+| `map.steps`, `map.breaks` | Choropleth only. 3 to 7 shades of the palette's first color. `"equal"` splits the value range evenly; `"quantile"` puts the same number of areas in each step. Areas with no value get a striped "No data" fill. |
+| `map.highlight` | Outline maps: areas (by name) drawn in a palette color. Dot maps: dots (by `categoryColumn` value) drawn in color, with the rest gray. |
+| `map.labels` | Outline maps: name the highlighted areas, inside the area when the name fits, otherwise in a column beside the map with a leader line. Dot maps: name dots (only highlighted ones, if any are highlighted), skipping names that would collide. |
+| `map.latColumn`, `map.lonColumn` | Dot maps: columns of latitude and longitude in decimal degrees. |
+| `map.sizeColumn` | Dot maps: dots are sized by area so a value twice as big draws a dot with twice the area. `""` draws every dot the same size. |
 | `tooltips` | Show a tooltip with the exact value when readers hover over or tab to a bar, column or point on a line. Files without this field get `true`. |
 | `dataDownload` | Add a "Get the data" CSV link under the chart. |
 
 ## Older files
 
-**Open** upgrades files from earlier engines automatically: 0.1 highlight lists become `{label, color}` entries, 0.2 `chatter` and `kicker` become `description` and `topline`, and 0.3 `bar.labelColumn` / `bar.valueColumn` become `categoryColumn` / `valueColumns` with the rest moving to `bars`.
+**Open** upgrades files from earlier engines automatically: 0.1 highlight lists become `{label, color}` entries, 0.2 `chatter` and `kicker` become `description` and `topline`, and 0.3 `bar.labelColumn` / `bar.valueColumn` become `categoryColumn` / `valueColumns` with the rest moving to `bars`. 0.4 files get default `map` settings.
 
 ## Versioning rules
 

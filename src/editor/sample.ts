@@ -1,7 +1,14 @@
-import { createSpec, parseTable, withData, type ChartType, type GraphicSpec } from "../engine";
+import { geoArea } from "d3";
+import { BUILT_IN_BOUNDARIES } from "../boundaries";
+import { DEFAULT_MAP, createSpec, parseTable, withData, type ChartType, type GraphicSpec } from "../engine";
+
+export type SampleName = ChartType | "map-outline" | "map-dots";
+
+const counties = BUILT_IN_BOUNDARIES[0];
+const EARTH_RADIUS_MILES = 3958.8;
 
 /** Starter graphics for each chart type, built on 2020 Census and decennial census counts. */
-const SAMPLES: Record<ChartType, () => GraphicSpec> = {
+const SAMPLES: Record<SampleName, () => GraphicSpec> = {
   bar: () =>
     build(
       `City,Population
@@ -85,6 +92,117 @@ Blue Springs,58603`,
         line: { ...spec.line, annotations: [{ x: "1970", series: "St. Louis County", text: "The county passes 950,000 as the city drops to 622,000" }] },
       }),
     ),
+  map: () => {
+    // Areas computed from the boundary file itself, so the sample needs no outside data.
+    const rows = counties.boundary.features.map((f) => `${f.properties.fips},${f.properties.name},${Math.round(geoArea(f as never) * EARTH_RADIUS_MILES ** 2)}`);
+    return build(
+      `FIPS,County,Square miles\n${rows.join("\n")}`,
+      {
+        slug: "mo-county-area",
+        type: "map",
+        text: {
+          topline: "Sample graphic",
+          headline: "Texas County is Missouri's largest county by area",
+          description: "Total area of each Missouri county and the city of St. Louis, in square miles.",
+          notes: "Areas are computed from a simplified boundary file and are approximate.",
+          source: "U.S. Census Bureau cartographic boundary files",
+          sourceUrl: "https://www.census.gov/geographies/mapping-files.html",
+          credit: "Your Name",
+          altText: "Map of Missouri counties shaded by area. Texas County in south-central Missouri is the largest at about 1,180 square miles.",
+        },
+      },
+      (spec) => ({
+        ...spec,
+        categoryColumn: "FIPS",
+        valueColumns: ["Square miles"],
+        map: { ...DEFAULT_MAP, kind: "choropleth", boundary: counties.boundary, joinProperty: counties.joinProperty, nameProperty: counties.nameProperty, labels: false },
+      }),
+    );
+  },
+  "map-outline": () =>
+    build(
+      `County
+St. Louis city
+St. Louis County
+St. Charles County
+Jefferson County
+Franklin County
+Lincoln County
+Warren County`,
+      {
+        slug: "stl-metro-missouri-counties",
+        type: "map",
+        text: {
+          topline: "Sample graphic",
+          headline: "St. Louis and six nearby Missouri counties",
+          description: "The city of St. Louis is its own county-level area, separate from St. Louis County.",
+          source: "U.S. Census Bureau",
+          sourceUrl: "https://www.census.gov",
+          credit: "Your Name",
+          altText: "Map of Missouri counties with the city of St. Louis and St. Louis, St. Charles, Jefferson, Franklin, Lincoln and Warren counties highlighted.",
+        },
+      },
+      (spec) => ({
+        ...spec,
+        categoryColumn: "County",
+        valueColumns: [],
+        map: {
+          ...DEFAULT_MAP,
+          kind: "outline",
+          boundary: counties.boundary,
+          joinProperty: "name",
+          nameProperty: counties.nameProperty,
+          highlight: [
+            { label: "St. Louis city", color: 1 },
+            ...["St. Louis County", "St. Charles County", "Jefferson County", "Franklin County", "Lincoln County", "Warren County"].map((label) => ({ label, color: 0 })),
+          ],
+          labels: true,
+        },
+      }),
+    ),
+  "map-dots": () =>
+    build(
+      `City,Population,Latitude,Longitude
+Kansas City,508090,39.0997,-94.5786
+St. Louis,301578,38.6270,-90.1994
+Springfield,169176,37.2090,-93.2923
+Columbia,126254,38.9517,-92.3341
+Independence,123011,39.0911,-94.4155
+Lee's Summit,101108,38.9108,-94.3822
+O'Fallon,91826,38.8106,-90.6998
+St. Joseph,72473,39.7675,-94.8467
+St. Charles,70493,38.7881,-90.4974
+Blue Springs,58603,39.0169,-94.2816`,
+      {
+        slug: "mo-largest-cities-map",
+        type: "map",
+        text: {
+          topline: "Sample graphic",
+          headline: "Missouri's biggest cities cluster around Kansas City and St. Louis",
+          description: "The 10 most populous cities in Missouri in the 2020 census, sized by population.",
+          source: "U.S. Census Bureau, 2020 Census",
+          sourceUrl: "https://data.census.gov",
+          credit: "Your Name",
+          altText: "Map of Missouri with circles for the 10 largest cities. Seven are in the Kansas City and St. Louis areas; Springfield, Columbia and St. Joseph are the others.",
+        },
+      },
+      (spec) => ({
+        ...spec,
+        categoryColumn: "City",
+        valueColumns: ["Population"],
+        map: {
+          ...DEFAULT_MAP,
+          kind: "dots",
+          boundary: counties.boundary,
+          joinProperty: counties.joinProperty,
+          nameProperty: counties.nameProperty,
+          latColumn: "Latitude",
+          lonColumn: "Longitude",
+          sizeColumn: "Population",
+          labels: true,
+        },
+      }),
+    ),
 };
 
 function build(csv: string, partial: Partial<GraphicSpec>, tweak: (spec: GraphicSpec) => GraphicSpec): GraphicSpec {
@@ -94,6 +212,6 @@ function build(csv: string, partial: Partial<GraphicSpec>, tweak: (spec: Graphic
   return tweak({ ...spec, valueColumns });
 }
 
-export function starterSpec(type: ChartType): GraphicSpec {
-  return SAMPLES[type]();
+export function starterSpec(name: SampleName): GraphicSpec {
+  return SAMPLES[name]();
 }

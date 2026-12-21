@@ -1,6 +1,7 @@
 import { renderBar } from "./charts/bar";
 import { renderColumn } from "./charts/column";
 import { renderLine } from "./charts/line";
+import { renderMap } from "./charts/map";
 import { buildFrame } from "./components/frame";
 import { toCSV } from "./data";
 import { figureCSS } from "./styles";
@@ -24,6 +25,10 @@ export function render(container: HTMLElement, spec: GraphicSpec, options: Rende
   container.append(root);
 
   const width = Math.max(Math.floor(options.width), 200);
+  if (spec.type === "map") {
+    renderMap(body, spec, width, theme);
+    return;
+  }
   if (!spec.valueColumns.length || !spec.data.length) return;
   switch (spec.type) {
     case "bar":
