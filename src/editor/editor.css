@@ -26,6 +26,8 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
   border: 1px solid var(--line); border-radius: 6px; background: #fff;
 }
 .panel textarea { resize: vertical; }
+/* One height for every single-line field, so dropdowns line up with text boxes. */
+.panel input[type="text"], .panel input[type="number"], .panel input[type="url"], .panel select { height: 34px; line-height: 20px; }
 /* Our own arrow, inset from the edge (the browser's sits too close to the border). */
 .panel select {
   appearance: none; -webkit-appearance: none; padding-right: 34px; text-overflow: ellipsis;
