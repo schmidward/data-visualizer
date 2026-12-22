@@ -2,6 +2,7 @@ import {
   ENGINE_VERSION,
   bestJoin,
   createSpec,
+  graphicSVG,
   featureProperties,
   featureValue,
   guessLatLon,
@@ -25,7 +26,9 @@ import {
   type GraphicText,
 } from "../engine";
 import { BUILT_IN_BOUNDARIES } from "../boundaries";
+import { SOCIAL_SIZES, download, embedCode, embedFolder, graphicPNG, socialPNG } from "./export";
 import { starterSpec, type SampleName } from "./sample";
+
 
 const STORAGE_KEY = "dv-editor-draft";
 
@@ -407,6 +410,7 @@ function draw(): void {
   }
   render(preview, spec, { width: previewWidth });
   saveDraft();
+  queueEmbedRefresh();
 }
 
 function onDataChange(): void {
@@ -611,6 +615,97 @@ document.querySelectorAll<HTMLButtonElement>("[data-sample]").forEach((button) =
     fillForm();
     draw();
   });
+});
+
+// --- Export -----------------------------------------------------------------
+
+let embedTimer: number | undefined;
+function queueEmbedRefresh(): void {
+  window.clearTimeout(embedTimer);
+  embedTimer = window.setTimeout(refreshEmbedCode, 400);
+}
+
+const PUBLISH_URL_KEY = "dv-publish-urls";
+const exportStatus = $("export-status");
+const publishInput = $("publish-url");
+
+/** Folder addresses are remembered per graphic (by slug) in this browser only. */
+function publishUrls(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(PUBLISH_URL_KEY) ?? "{}");
+  } catch {
+    return {};
+  }
+}
+
+function refreshEmbedCode(): void {
+  publishInput.value = publishUrls()[spec.slug] ?? publishInput.value;
+  const height = graphicSVG(spec, 600, { padding: 0 }).height + 2;
+  $<HTMLTextAreaElement>("embed-code").value = embedCode(spec, publishInput.value, height);
+}
+
+publishInput.addEventListener("input", () => {
+  try {
+    localStorage.setItem(PUBLISH_URL_KEY, JSON.stringify({ ...publishUrls(), [spec.slug]: publishInput.value.trim() }));
+  } catch {
+    // Not remembered; the field still works for this session.
+  }
+  refreshEmbedCode();
+});
+
+/** Run an export, keeping the button disabled while it works and reporting the result. */
+async function runExport(button: HTMLButtonElement, working: string, job: () => Promise<string>): Promise<void> {
+  button.disabled = true;
+  exportStatus.textContent = working;
+  try {
+    exportStatus.textContent = await job();
+  } catch (error) {
+    exportStatus.textContent = `Export failed: ${(error as Error).message}`;
+  } finally {
+    button.disabled = false;
+  }
+}
+
+const fileBase = () => spec.slug || "graphic";
+
+$<HTMLButtonElement>("export-embed").addEventListener("click", (event) =>
+  runExport(event.currentTarget as HTMLButtonElement, "Building the embed folder…", async () => {
+    readForm();
+    const response = await fetch("./embed-runtime.js");
+    if (!response.ok) throw new Error("the embed engine file is missing from this site.");
+    const { zip, code } = await embedFolder(spec, await response.text(), publishInput.value);
+    $<HTMLTextAreaElement>("embed-code").value = code;
+    download(zip, `${fileBase()}.zip`);
+    return `Downloaded ${fileBase()}.zip. Unzip it, upload the "${fileBase()}" folder to your host, then use the embed code below.`;
+  }),
+);
+$<HTMLButtonElement>("export-png").addEventListener("click", (event) =>
+  runExport(event.currentTarget as HTMLButtonElement, "Drawing the PNG…", async () => {
+    download(await graphicPNG(spec, { width: previewWidth }), `${fileBase()}-${previewWidth}.png`);
+    return `Downloaded a ${previewWidth * 2}-pixel-wide PNG (2× for sharp screens).`;
+  }),
+);
+for (const size of ["portrait", "square"] as const) {
+  $<HTMLButtonElement>(`export-social-${size}`).addEventListener("click", (event) =>
+    runExport(event.currentTarget as HTMLButtonElement, "Drawing the social image…", async () => {
+      download(await socialPNG(spec, size), `${fileBase()}-${size}.png`);
+      return `Downloaded ${SOCIAL_SIZES[size].label}.`;
+    }),
+  );
+}
+$<HTMLButtonElement>("export-svg").addEventListener("click", () => {
+  const { svg } = graphicSVG(spec, previewWidth, { padding: 16 });
+  download(new Blob([svg], { type: "image/svg+xml" }), `${fileBase()}.svg`);
+  exportStatus.textContent = "Downloaded an SVG. Text stays editable; install Source Sans 3 and Source Serif 4 for the exact fonts.";
+});
+$("copy-embed").addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText($<HTMLTextAreaElement>("embed-code").value);
+    exportStatus.textContent = "Embed code copied.";
+  } catch {
+    $<HTMLTextAreaElement>("embed-code").select();
+    exportStatus.textContent = "Press Ctrl+C (or ⌘C) to copy the selected code.";
+  }
 });
 
 function showMessage(text: string): void {

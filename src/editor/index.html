@@ -189,6 +189,25 @@
           <label>File name (slug)<input id="slug" type="text" pattern="[a-z0-9-]*" /></label>
           <label class="check"><input type="checkbox" id="data-download" /> Include “Get the data” link</label>
         </section>
+
+        <section>
+          <h2>5. Export</h2>
+          <label>Where the folder will live <span class="hint">(optional, for the embed code)</span>
+            <input id="publish-url" type="url" placeholder="https://you.github.io/graphics/my-graphic/" />
+          </label>
+          <div class="export-buttons">
+            <button type="button" class="primary" id="export-embed">Download embed folder (.zip)</button>
+            <button type="button" id="export-png">PNG at preview width</button>
+            <button type="button" id="export-social-portrait">Social PNG, 4:5</button>
+            <button type="button" id="export-social-square">Social PNG, square</button>
+            <button type="button" id="export-svg">SVG (for print or editing)</button>
+          </div>
+          <p class="hint" id="export-status" aria-live="polite"></p>
+          <label for="embed-code">Embed code <span class="hint">(paste into your site or CMS)</span></label>
+          <textarea id="embed-code" rows="5" readonly spellcheck="false"></textarea>
+          <button type="button" class="small" id="copy-embed">Copy embed code</button>
+          <p class="hint"><a href="https://github.com/schmidward/data-visualizer/blob/main/docs/publishing.md" target="_blank" rel="noopener">How to host and embed graphics</a></p>
+        </section>
       </form>
 
       <section class="preview" aria-label="Preview">

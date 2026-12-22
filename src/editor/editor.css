@@ -78,3 +78,5 @@ legend { font-size: 13px; font-weight: 600; color: var(--ink-2); margin-bottom: 
 button.small { font-size: 13px; padding: 4px 10px; }
 .inline-field { display: flex; gap: 6px; }
 .inline-field input { flex: 1; min-width: 0; }
+.export-buttons { display: grid; gap: 6px; margin-bottom: 8px; }
+#embed-code { font-family: ui-monospace, Menlo, monospace; font-size: 11px; }

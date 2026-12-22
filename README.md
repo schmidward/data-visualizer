@@ -4,7 +4,7 @@ A browser-based tool for making responsive, embeddable SVG charts and maps in ne
 
 There is no server to run, no sign-in, and no cloud account to configure.
 
-> **Status:** Phase 3. Bar, column and line charts, plus static maps (colored areas, highlighted areas, dots), work end to end in the editor. Export comes in phase 4.
+> **Status:** Phases 1–4 done. Bar, column and line charts and static maps, with export to an embeddable folder (auto-sizing iframe), PNG (article and social sizes) and SVG. Live at https://schmidward.github.io/data-visualizer/. See [docs/publishing.md](docs/publishing.md) for hosting and embedding.
 
 ## How it works
 
@@ -41,7 +41,8 @@ src/engine/          the chart engine (no editor code)
   xvalues.ts         reading x values (years, dates, labels) for lines
   components/        frame, axes, color key, tooltip, text measurement
 src/boundaries/      built-in boundary files (public-domain Census data)
-src/editor/          the editor and a gallery page for checking designs
+src/editor/          the editor, export tools, and a gallery page for checking designs
+src/embed/           the script inside every exported graphic (engine + auto-height)
 scripts/             rebuilds the built-in boundary files
 test/                unit tests
 docs/                settings format and design notes

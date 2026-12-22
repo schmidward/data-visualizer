@@ -6,16 +6,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "dev": "npm run build:runtime && vite",
+    "build": "tsc --noEmit && npm run build:runtime && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "build:runtime": "vite build --config vite.embed.config.ts"
   },
   "dependencies": {
     "@types/geojson": "^7946.0.16",
     "@types/topojson-client": "^3.1.5",
     "d3": "^7.9.2",
+    "fflate": "^0.8.4",
     "topojson-client": "^3.1.0"
   },
   "devDependencies": {

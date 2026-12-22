@@ -8,3 +8,4 @@ export { ArcgisUnreachableError, arcgisDownloadUrl, arcgisLayerUrl, bestJoin, fe
 export { DEFAULT_MAP } from "./spec";
 export { ENGINE_VERSION } from "./version";
 export type * from "./types";
+export { graphicSVG, type SVGExport } from "./export";

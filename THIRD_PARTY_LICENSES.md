@@ -5,6 +5,7 @@ Runtime dependencies shipped in the editor and in exported graphics:
 | Package | License | Link |
 | --- | --- | --- |
 | d3 (and its d3-* modules) | ISC | https://github.com/d3/d3/blob/main/LICENSE |
+| fflate (editor only, builds the .zip) | MIT | https://github.com/101arrowz/fflate/blob/master/LICENSE |
 | topojson-client | ISC | https://github.com/topojson/topojson-client/blob/master/LICENSE |
 
 Map data:

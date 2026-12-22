@@ -14,6 +14,7 @@ export const defaultTheme: Theme = {
     sans: '"Source Sans 3", "Source Sans Pro", system-ui, -apple-system, "Segoe UI", sans-serif',
     serif: '"Source Serif 4", "Source Serif Pro", Georgia, "Times New Roman", serif',
   },
+  fontStylesheet: "https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:opsz,wght@8..60,700&display=swap",
   colors: {
     text: "#1c1c1e",
     textMuted: "#5f6368",

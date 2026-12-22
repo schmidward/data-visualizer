@@ -167,6 +167,8 @@ export interface GraphicSpec {
 export interface Theme {
   name: string;
   fonts: { sans: string; serif: string };
+  /** Stylesheet that loads the fonts (e.g. a Google Fonts URL). Exports link it and embed it in images. */
+  fontStylesheet?: string;
   colors: {
     text: string;
     textMuted: string;
